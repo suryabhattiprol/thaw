@@ -1,0 +1,5 @@
+node_modules
+dist
+.auton/logs
+.DS_Store
+*.log
