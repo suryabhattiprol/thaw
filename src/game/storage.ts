@@ -37,8 +37,9 @@ export const saveStats = (s: Stats): void => set('stats', JSON.stringify(s));
 
 export interface Settings {
   reduced: boolean | null;
+  muted?: boolean;
 }
-export const loadSettings = (): Settings => json<Settings>('settings', { reduced: null });
+export const loadSettings = (): Settings => ({ reduced: null, muted: false, ...json<Partial<Settings>>('settings', {}) });
 export const saveSettings = (s: Settings): void => set('settings', JSON.stringify(s));
 export const isOnboarded = (): boolean => get('onboarded') === '1';
 export const setOnboarded = (): void => set('onboarded', '1');

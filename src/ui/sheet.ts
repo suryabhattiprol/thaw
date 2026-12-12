@@ -1,5 +1,6 @@
 import { EASE_IN, SPRING_SOFT, anim, reducedMotion } from '../fx/motion';
 import { ICON } from './icons';
+import { sfx } from '../fx/sound';
 
 let current: { close: () => Promise<void> } | null = null;
 
@@ -36,6 +37,7 @@ export function openSheet(title: string, body: HTMLElement, opts: { onClose?: ()
   root.append(backdrop, sheet);
   document.body.appendChild(root);
 
+  sfx.whoosh();
   const desktop = matchMedia('(min-width: 640px)').matches;
   const reduced = reducedMotion();
   anim(backdrop, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out', essential: true });

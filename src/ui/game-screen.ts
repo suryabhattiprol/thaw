@@ -14,6 +14,7 @@ import {
   toggleEmber,
 } from '../game/game';
 import { recordDaily } from '../game/stats';
+import { sfx } from '../fx/sound';
 import { loadGame, loadStats, saveGame, saveStats } from '../game/storage';
 import { BoardView } from './board';
 import { ICON, PIP_DEFS, PIP_SVG } from './icons';
@@ -126,7 +127,7 @@ export class GameScreen {
     this.btnMain.addEventListener('click', () => this.main());
 
     this.live = html(`<div class="sr-only" aria-live="polite"></div>`);
-    root.append(meta, this.hud, this.board.tray, controls, this.live);
+    root.append(meta, this.hud, this.board.stage, controls, this.live);
     return root;
   }
 
@@ -227,6 +228,7 @@ export class GameScreen {
     const r = toggleEmber(this.s, this.p, i);
     if (isRejection(r)) {
       this.board.nudge(i);
+      sfx.invalid();
       if (r === 'rock') toast('Rocks block heat. Embers can\'t sit on them.');
       else if (r === 'full') toast(`All ${this.p.k} embers placed. Tap one to pick it up.`);
       return;
@@ -245,6 +247,7 @@ export class GameScreen {
     const r = probe(this.s, this.p, i);
     if (isRejection(r)) {
       this.board.nudge(i);
+      sfx.invalid();
       toast(r === 'rock' ? 'Rocks never melt.' : 'Probes read melted cells only.');
       return;
     }
@@ -261,6 +264,7 @@ export class GameScreen {
   private toggleProbe(): void {
     if (this.view !== 'placing') return;
     this.probeMode = !this.probeMode;
+    sfx.toggle(this.probeMode);
     this.setView('placing');
     if (this.probeMode) toast('Tap a melted cell to read its hour (+1 point)');
   }
@@ -268,6 +272,7 @@ export class GameScreen {
   private clear(): void {
     if (this.view !== 'placing' || !this.s.placed.length) return;
     this.s = { ...this.s, placed: [] };
+    sfx.tap();
     this.save();
     this.board.setEmbers([]);
     this.syncHud();
@@ -297,6 +302,7 @@ export class GameScreen {
     const r = melt(this.s, this.p);
     if (isRejection(r)) {
       if (r === 'needEmbers') {
+        sfx.invalid();
         anim(this.btnMain, [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: 260 });
       }
       return;
@@ -311,6 +317,7 @@ export class GameScreen {
 
     if (r.won) {
       this.say('Solved! Every ember found.');
+      sfx.win();
       this.finishDaily();
       this.setView('done');
       await this.board.winFx(this.p.embers, this.p.times, this.p.hours);
@@ -321,6 +328,7 @@ export class GameScreen {
     }
 
     this.setView('review');
+    sfx.miss();
     this.board.setMarks(r.marks, true);
     this.board.shake();
     const left = MAX_ATTEMPTS - this.s.attempts.length;
@@ -330,6 +338,7 @@ export class GameScreen {
       toast(`${off} cell${off === 1 ? '' : 's'} off. Out of melts.`);
       await wait(1100);
       this.finishDaily();
+      sfx.lose();
       await this.board.lossFx(this.p.embers, this.p.target, this.p.times);
       this.setView('done');
       this.startCountdown();
@@ -361,7 +370,8 @@ export class GameScreen {
 
   private backToSculpture(): void {
     const n = this.p.board.size;
-    this.board.setWater(this.p.target, { stagger: (i) => Math.floor(i / n) * 18 });
+    sfx.whoosh();
+    this.board.setWater(this.p.target, { stagger: (i) => Math.floor(i / n) * 26 + (i % n) * 5 });
     this.board.showContour(false);
     this.setView('placing');
   }

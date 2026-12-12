@@ -4,6 +4,7 @@ import { maskFromTimes, meltTimes } from '../engine/sim';
 import { WARMUP } from '../engine/warmup';
 import { EASE_OUT, anim, reducedMotion, wait } from '../fx/motion';
 import { BoardView } from './board';
+import { sfx } from '../fx/sound';
 import { ICON } from './icons';
 
 const HINTS = [
@@ -39,7 +40,7 @@ export class WarmupScreen {
     this.cta = foot.querySelector('button')!;
     this.cta.addEventListener('click', () => this.solved && this.done());
     foot.querySelector('[data-act="skip"]')!.addEventListener('click', () => this.done());
-    this.root.append(this.board.tray, this.coach, foot);
+    this.root.append(this.board.stage, this.coach, foot);
     this.board.onCell = (i) => void this.place(i);
     this.board.drawContour(this.target);
     requestAnimationFrame(() => {
@@ -69,6 +70,7 @@ export class WarmupScreen {
     this.board.setWater(mask, { stagger: (c) => (maskHas(mask, c) ? 40 + times[c]! * 70 : 0) });
     if (maskEq(mask, this.target)) {
       this.solved = true;
+      setTimeout(() => sfx.win(), reducedMotion() ? 50 : 420);
       await wait(reducedMotion() ? 50 : 420);
       this.hint('That\'s it. You found the ember. Now try the real thing.');
       await this.board.winFx([i], times, WARMUP.hours);

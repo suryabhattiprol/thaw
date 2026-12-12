@@ -7,7 +7,8 @@ import './styles/board.css';
 import './styles/ui.css';
 import { puzzleNumberFor } from './engine/date';
 import { installSpringVars, setReducedOverride } from './fx/motion';
-import { isOnboarded, loadSettings, loadStats, setOnboarded } from './game/storage';
+import { installAudioUnlock, isMuted, setMuted, sfx } from './fx/sound';
+import { isOnboarded, loadSettings, loadStats, saveSettings, setOnboarded } from './game/storage';
 import { GameScreen } from './ui/game-screen';
 import { ICON } from './ui/icons';
 import { closeSheet } from './ui/sheet';
@@ -18,6 +19,8 @@ import { WarmupScreen } from './ui/warmup';
 const settings = loadSettings();
 if (settings.reduced !== null) setReducedOverride(settings.reduced);
 installSpringVars();
+setMuted(settings.muted === true);
+installAudioUnlock();
 
 const app = document.getElementById('app')!;
 app.className = 'app';
@@ -26,6 +29,7 @@ app.innerHTML = `<div class="aurora" aria-hidden="true"><i></i><i></i></div>
   <header class="topbar">
     <a class="wordmark" href="#/" aria-label="THAW, today's puzzle"><h1>TH<span class="a">A</span>W</h1></a>
     <nav class="topbar__actions">
+      <button class="iconbtn" data-act="sound" aria-label="Sound" aria-pressed="true">${ICON.sound}</button>
       <button class="iconbtn" data-act="help" aria-label="How to play">${ICON.help}</button>
       <button class="iconbtn" data-act="archive" aria-label="Archive">${ICON.archive}</button>
       <button class="iconbtn" data-act="stats" aria-label="Statistics">${ICON.stats}</button>
@@ -77,6 +81,21 @@ function route(): void {
   currentNumber = n;
   mount(new GameScreen(n, t, go));
 }
+
+const soundBtn = app.querySelector<HTMLButtonElement>('[data-act="sound"]')!;
+const syncSound = () => {
+  soundBtn.innerHTML = isMuted() ? ICON.mute : ICON.sound;
+  soundBtn.classList.toggle('is-off', isMuted());
+  soundBtn.setAttribute('aria-pressed', String(!isMuted()));
+  soundBtn.setAttribute('aria-label', isMuted() ? 'Sound off' : 'Sound on');
+};
+syncSound();
+soundBtn.addEventListener('click', () => {
+  setMuted(!isMuted());
+  saveSettings({ ...loadSettings(), muted: isMuted() });
+  syncSound();
+  sfx.toggle(true);
+});
 
 app.querySelector('[data-act="help"]')!.addEventListener('click', () =>
   openHelp(

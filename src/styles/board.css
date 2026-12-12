@@ -1,26 +1,36 @@
-/* ---------- Tray and board ---------- */
+/* ---------- Stage, tray and board ---------- */
+.stage {
+  display: flex;
+  justify-content: center;
+  perspective: 1150px;
+  perspective-origin: 50% 0%;
+  padding-bottom: 10px;
+}
 .tray {
   position: relative;
   align-self: center;
   padding: var(--tray-pad);
-  border-radius: 22px;
+  border-radius: 24px;
+  transform: rotateX(var(--tilt, 7deg));
+  transform-origin: 50% 70%;
+  will-change: transform;
   background:
-    linear-gradient(180deg, rgba(34, 56, 94, 0.55), rgba(10, 18, 34, 0.7)),
-    radial-gradient(120% 80% at 50% 0%, rgba(124, 243, 255, 0.08), transparent 60%);
-  border: 1px solid var(--surface-line);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 22%),
+    linear-gradient(180deg, #1a2c4a, #0d1830);
   box-shadow:
-    0 40px 90px -30px rgba(0, 0, 0, 0.75),
-    0 0 0 1px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
+    0 10px 0 #091222,
+    0 11px 0 rgba(124, 243, 255, 0.06),
+    0 40px 70px -18px rgba(0, 0, 0, 0.8);
 }
-.tray::after {
-  /* faint frost rim */
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 30%);
+@media (max-width: 599px) {
+  .tray {
+    --tilt: 5deg;
+  }
+}
+.reduced .tray {
+  --tilt: 0deg;
 }
 
 .board {
@@ -35,20 +45,15 @@
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
-  transition: filter 400ms var(--ease-out);
+  transition: filter 500ms var(--ease-out);
 }
 .tray.is-frozen .board {
-  filter: saturate(0.5) brightness(0.92);
-}
-.board.instant *,
-.board.instant *::before,
-.board.instant *::after {
-  transition: none !important;
+  filter: saturate(0.5) brightness(0.9);
 }
 
 /* ---------- Cell ---------- */
 .cell {
-  --dur: calc(380ms / var(--speed));
+  --depth: 10cqw;
   position: relative;
   border: 0;
   padding: 0;
@@ -62,7 +67,7 @@
   -webkit-tap-highlight-color: transparent;
   transition:
     transform 260ms var(--spring-snappy),
-    opacity 220ms var(--ease-out);
+    opacity 240ms var(--ease-out);
 }
 .cell:active:not(.is-rock) {
   transform: scale(0.93);
@@ -76,215 +81,206 @@
 .cell > * {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
+  border-radius: 22%;
   pointer-events: none;
 }
 
-/* water basin, always underneath */
+/* water basin: the lowest plane */
 .cell__well {
-  background: radial-gradient(circle at 35% 28%, var(--water-sheen) 0%, var(--water) 60%, #071a2d 100%);
+  background:
+    radial-gradient(120% 90% at 30% 18%, rgba(90, 190, 255, 0.45), transparent 55%),
+    linear-gradient(180deg, #0f3a5e, #0a2640 70%, #081d33);
   box-shadow:
-    inset 0 2px 9px rgba(0, 0, 0, 0.55),
-    inset 0 -1px 0 rgba(124, 243, 255, 0.1);
+    inset 0 5cqw 8cqw rgba(0, 6, 16, 0.65),
+    inset 0 -1px 0 rgba(124, 243, 255, 0.16);
 }
 .cell__well::after {
   content: '';
   position: absolute;
-  left: 16%;
-  top: 13%;
-  width: 46%;
-  height: 20%;
+  left: 18%;
+  top: 30%;
+  width: 40%;
+  height: 12%;
   border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 100%, rgba(200, 240, 255, 0.28), transparent 70%);
-  transform: rotate(-16deg);
+  background: rgba(210, 245, 255, 0.2);
+  filter: blur(1px);
 }
 
-/* ice face */
+/* ice block: a raised face with an extruded side */
 .cell__ice {
-  overflow: hidden;
-  background: linear-gradient(160deg, var(--f), var(--fd));
+  inset: 0 0 var(--depth) 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(165deg, var(--f), var(--fd));
   box-shadow:
-    inset 1px 1px 0 rgba(255, 255, 255, 0.7),
-    inset 0 -3px 7px rgba(10, 40, 80, 0.28),
-    0 4px 10px -4px rgba(0, 0, 0, 0.45);
-  opacity: 0.96;
-  transform-origin: 50% 62%;
-  transition:
-    opacity var(--dur) var(--ease-in),
-    transform var(--dur) var(--ease-in);
-}
-.cell__ice::before {
-  /* frost texture + facets */
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: var(--facets, none), var(--noise);
-  background-size: 100% 100%, 120px 120px;
-  opacity: 0.55;
-  mix-blend-mode: soft-light;
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 3px rgba(0, 30, 70, 0.14),
+    0 var(--depth) 0 var(--side),
+    0 calc(var(--depth) + 2cqw) 7cqw rgba(0, 6, 18, 0.55);
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+  translate: 0 0;
+  transition: translate 180ms var(--ease-out);
 }
 .cell__ice::after {
   /* shimmer band, swept on settle */
   content: '';
   position: absolute;
-  inset: -20%;
-  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.6) 50%, transparent 62%);
-  transform: translateX(-130%);
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.65) 50%, transparent 62%);
+  background-size: 260% 100%;
+  background-position: 120% 0;
   opacity: 0;
 }
 .cell.shimmer .cell__ice::after {
-  animation: shimmer 620ms var(--ease-inout) var(--delay, 0ms) both;
+  animation: shimmer 640ms var(--ease-inout) var(--delay, 0ms) both;
 }
 @keyframes shimmer {
   0% {
-    transform: translateX(-130%);
     opacity: 1;
+    background-position: 120% 0;
   }
   100% {
-    transform: translateX(130%);
     opacity: 1;
+    background-position: -20% 0;
   }
 }
 
 .cell[data-h='1'] {
-  --f: var(--ice-1);
-  --fd: var(--ice-1-deep);
+  --f: #e4f7ff;
+  --fd: #b4e2f8;
+  --side: #7fb6d6;
 }
 .cell[data-h='2'] {
-  --f: var(--ice-2);
-  --fd: var(--ice-2-deep);
-  --facets: linear-gradient(132deg, transparent 47%, rgba(255, 255, 255, 0.5) 48.5%, transparent 50.5%);
+  --f: #9fd9f4;
+  --fd: #64b0dc;
+  --side: #3678aa;
 }
 .cell[data-h='3'] {
-  --f: var(--ice-3);
-  --fd: var(--ice-3-deep);
-  --facets:
-    linear-gradient(132deg, transparent 33%, rgba(255, 255, 255, 0.45) 34.5%, transparent 36.5%),
-    linear-gradient(132deg, transparent 61%, rgba(255, 255, 255, 0.35) 62.5%, transparent 64.5%);
-}
-.cell[data-h='3'] .cell__ice {
-  box-shadow:
-    inset 1px 1px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -4px 9px rgba(5, 20, 50, 0.45),
-    0 4px 10px -4px rgba(0, 0, 0, 0.5);
+  --f: #5f9fd2;
+  --fd: #376fa8;
+  --side: #1d4473;
 }
 
 .cell__dots {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 15%;
+  bottom: 13%;
   display: flex;
   justify-content: center;
-  gap: 7cqw;
+  gap: 6cqw;
 }
 .cell__dots i {
-  width: 11cqw;
-  height: 11cqw;
+  width: 9.5cqw;
+  height: 9.5cqw;
   border-radius: 50%;
-  background: var(--ice-dot);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+  background: rgba(8, 28, 54, 0.55);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 .cell[data-h='3'] .cell__dots i {
-  background: rgba(4, 14, 30, 0.7);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: rgba(3, 12, 28, 0.6);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-/* melted */
+/* melted: the block has sunk into the water */
 .cell.is-water .cell__ice {
   opacity: 0;
-  transform: scale(0.84) translateY(3%);
+  transform: translateY(14%) scale(0.86);
 }
 
-/* rock */
+/* rock: a taller dark block */
 .cell.is-rock {
   cursor: default;
 }
 .cell__rock {
-  background: radial-gradient(circle at 30% 25%, var(--rock-hi), var(--rock) 72%);
+  inset: 0 0 13cqw 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 40%),
+    radial-gradient(circle at 30% 22%, #545d6e, #2d323d 70%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.35),
-    0 3px 0 rgba(0, 0, 0, 0.4),
-    0 8px 14px -6px rgba(0, 0, 0, 0.7);
-  transform: translateY(-2px);
-  overflow: hidden;
-}
-.cell__rock::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image: var(--noise);
-  background-size: 90px 90px;
-  opacity: 0.18;
-  mix-blend-mode: overlay;
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 13cqw 0 #141820,
+    0 calc(13cqw + 3cqw) 9cqw rgba(0, 0, 0, 0.65);
 }
 .cell__rock::after {
-  /* a crack */
   content: '';
   position: absolute;
-  left: 22%;
+  left: 24%;
   top: 30%;
-  width: 46%;
-  height: 34%;
-  border-top: 1.5px solid rgba(0, 0, 0, 0.35);
-  border-right: 1.5px solid rgba(0, 0, 0, 0.28);
+  width: 44%;
+  height: 32%;
+  border-top: 1.5px solid rgba(0, 0, 0, 0.32);
+  border-right: 1.5px solid rgba(0, 0, 0, 0.24);
   border-radius: 0 40% 0 0;
   transform: rotate(var(--crack, 18deg));
 }
-.cell[data-chip='1'] .cell__rock {
-  clip-path: polygon(0 0, 82% 0, 100% 18%, 100% 100%, 0 100%);
-}
-.cell[data-chip='2'] .cell__rock {
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 16% 100%, 0 84%);
-}
-.cell[data-chip='3'] .cell__rock {
-  --crack: -32deg;
+.cell[data-chip='1'],
+.cell[data-chip='3'] {
+  --crack: -30deg;
 }
 
 /* heat flash and warm tint */
 .cell__heat {
-  background: radial-gradient(circle, rgba(255, 190, 110, 0.85), rgba(255, 100, 50, 0.35) 55%, transparent 76%);
+  background: radial-gradient(circle, rgba(255, 190, 110, 0.85), rgba(255, 100, 50, 0.32) 55%, transparent 76%);
   opacity: 0;
-  mix-blend-mode: screen;
   z-index: 2;
+  will-change: opacity;
 }
 .cell.has-ember:not(.is-water) .cell__heat {
-  opacity: 0.22;
+  opacity: 0.2;
 }
 
-/* ember */
+/* ember: a glossy sphere with a ground shadow */
 .cell__ember {
-  inset: 21%;
+  inset: 20%;
   border-radius: 50%;
   z-index: 3;
   opacity: 0;
   transform: scale(0.3);
+  translate: 0 0;
   transition:
-    transform 340ms var(--spring-snappy),
-    opacity 160ms var(--ease-out);
+    transform 360ms var(--spring-snappy),
+    opacity 160ms var(--ease-out),
+    translate 420ms var(--ease-inout);
+}
+.cell:not(.is-water) .cell__ember {
+  translate: 0 -5cqw;
 }
 .cell__ember b {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 42% 38%, #fff6dc 0 8%, var(--ember-core) 18%, var(--ember-mid) 52%, var(--ember-edge) 100%);
+  background: radial-gradient(circle at 34% 28%, #fffaf0 0 5%, #ffe6a8 13%, #ffa142 45%, #f04a22 82%, #b9300f 100%);
   box-shadow:
-    inset 0 -2px 4px rgba(150, 20, 0, 0.45),
-    0 0 0 1px rgba(255, 210, 150, 0.35);
+    inset -2cqw -3cqw 5cqw rgba(140, 20, 0, 0.45),
+    inset 1cqw 1.5cqw 3cqw rgba(255, 255, 255, 0.35);
 }
 .cell__ember::before {
   content: '';
   position: absolute;
-  inset: -70%;
+  inset: -72%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 150, 70, 0.6), rgba(255, 75, 43, 0.2) 42%, transparent 68%);
+  background: radial-gradient(circle, rgba(255, 150, 70, 0.55), rgba(255, 75, 43, 0.18) 42%, transparent 68%);
   animation: breathe 2.4s ease-in-out var(--phase, 0s) infinite alternate;
+  will-change: transform, opacity;
+}
+.cell__ember::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -16%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent);
+  z-index: -1;
 }
 @keyframes breathe {
   from {
     transform: scale(1);
-    opacity: 0.72;
+    opacity: 0.7;
   }
   to {
     transform: scale(1.1);
@@ -296,19 +292,18 @@
   transform: scale(1);
 }
 .cell.is-answer .cell__ember b {
-  box-shadow:
-    inset 0 -2px 4px rgba(150, 20, 0, 0.45),
-    0 0 0 2px rgba(255, 255, 255, 0.85);
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  outline-offset: 1px;
 }
 
 /* hover affordance (fine pointers only) */
 @media (hover: hover) and (pointer: fine) {
-  .cell:not(.is-rock):hover:not(.is-water) .cell__ice {
-    transform: translateY(-1px);
+  .cell:not(.is-rock):not(.is-water):hover .cell__ice {
+    translate: 0 -1.6cqw;
   }
   .board.is-placing .cell:not(.is-rock):not(.has-ember):hover .cell__ember {
-    opacity: 0.32;
-    transform: scale(0.78);
+    opacity: 0.35;
+    transform: scale(0.8);
   }
   .board.is-probing .cell.is-water:not(.is-probed):hover .cell__probe {
     opacity: 0.6;
@@ -387,6 +382,7 @@
 
 /* ripple ring */
 .cell__ring {
+  will-change: transform, opacity;
   inset: -12%;
   border-radius: 50%;
   border: 2px solid rgba(190, 240, 255, 0.8);
@@ -446,7 +442,7 @@
   inset: -10% -40%;
   background: linear-gradient(100deg, transparent 32%, rgba(255, 200, 140, 0.22) 45%, rgba(190, 245, 255, 0.34) 55%, transparent 68%);
   transform: translateX(-120%);
-  mix-blend-mode: screen;
+  will-change: transform;
 }
 
 .particles {

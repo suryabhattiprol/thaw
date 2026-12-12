@@ -3,6 +3,7 @@ import { hash32 } from '../engine/rng';
 import { EASE_IN, EASE_INOUT, EASE_OUT, SPRING_SNAPPY, anim, reducedMotion, wait } from '../fx/motion';
 import { Particles } from '../fx/particles';
 import { Timeline } from '../fx/timeline';
+import { sfx } from '../fx/sound';
 import { DROP_MARK, FLAKE_MARK } from './icons';
 
 export interface CellEls {
@@ -24,7 +25,20 @@ const h = (tag: string, cls: string, html = ''): HTMLElement => {
   return el;
 };
 
+const MELT_KF: Keyframe[] = [
+  { transform: 'translateY(0) scale(1)', opacity: 1 },
+  { transform: 'translateY(3%) scale(0.97)', opacity: 0.9, offset: 0.3 },
+  { transform: 'translateY(14%) scale(0.86)', opacity: 0 },
+];
+const FREEZE_KF: Keyframe[] = [
+  { transform: 'translateY(-10%) scale(1.06)', opacity: 0 },
+  { transform: 'translateY(1.5%) scale(0.99)', opacity: 1, offset: 0.65 },
+  { transform: 'translateY(0) scale(1)', opacity: 1 },
+];
+const MELT_EASE = 'cubic-bezier(0.45, 0, 0.55, 1)';
+
 export class BoardView {
+  readonly stage: HTMLDivElement;
   readonly tray: HTMLDivElement;
   readonly el: HTMLDivElement;
   readonly cells: CellEls[] = [];
@@ -39,13 +53,16 @@ export class BoardView {
   private probes = new Map<number, number>();
   private focusIdx = 0;
   private tl: Timeline | null = null;
+  private times: ArrayLike<number> | null = null;
   private skipTaps = 0;
   private ro: ResizeObserver;
   onCell: ((i: number) => void) | null = null;
 
   constructor(readonly board: Board) {
     const n = board.size;
+    this.stage = h('div', 'stage') as HTMLDivElement;
     this.tray = h('div', 'tray') as HTMLDivElement;
+    this.stage.appendChild(this.tray);
     this.el = h('div', 'board') as HTMLDivElement;
     this.el.style.setProperty('--n', String(n));
     this.el.setAttribute('role', 'grid');
@@ -97,6 +114,58 @@ export class BoardView {
     });
     this.ro.observe(this.el);
     this.cells[0]!.root.tabIndex = 0;
+    this.installTilt();
+  }
+
+  // ---------- 3D tilt with eased pointer parallax ----------
+
+  private tiltRaf = 0;
+  private tiltCur = { x: 0, y: 0 };
+  private tiltTarget = { x: 0, y: 0 };
+
+  private installTilt(): void {
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    this.stage.addEventListener('pointermove', (e) => {
+      if (reducedMotion()) return;
+      const r = this.stage.getBoundingClientRect();
+      this.tiltTarget = { x: ((e.clientX - r.left) / r.width - 0.5) * 2, y: ((e.clientY - r.top) / r.height - 0.5) * 2 };
+      this.kickTilt();
+    });
+    this.stage.addEventListener('pointerleave', () => {
+      this.tiltTarget = { x: 0, y: 0 };
+      this.kickTilt();
+    });
+  }
+
+  private kickTilt(): void {
+    if (this.tiltRaf) return;
+    const step = () => {
+      const c = this.tiltCur;
+      const t = this.tiltTarget;
+      c.x += (t.x - c.x) * 0.12;
+      c.y += (t.y - c.y) * 0.12;
+      const rx = 7 - c.y * 3;
+      const ry = c.x * 4;
+      this.tray.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      if (Math.abs(t.x - c.x) + Math.abs(t.y - c.y) > 0.002) this.tiltRaf = requestAnimationFrame(step);
+      else this.tiltRaf = 0;
+    };
+    this.tiltRaf = requestAnimationFrame(step);
+  }
+
+  /** Animate one cell's ice in or out on the compositor. The class flips at once; the animation bridges. */
+  private animIce(i: number, toWater: boolean, delay = 0, duration?: number): void {
+    const c = this.cells[i]!;
+    c.ice.getAnimations().forEach((a) => a.cancel());
+    c.root.classList.toggle('is-water', toWater);
+    const reduced = reducedMotion();
+    const a = c.ice.animate(reduced ? [{ opacity: toWater ? 1 : 0 }, { opacity: toWater ? 0 : 1 }] : toWater ? MELT_KF : FREEZE_KF, {
+      duration: reduced ? 140 : (duration ?? (toWater ? 520 : 400)),
+      delay: reduced ? 0 : delay,
+      easing: toWater ? MELT_EASE : 'cubic-bezier(0.22, 1, 0.36, 1)',
+      fill: 'backwards',
+    });
+    if (this.tl) a.playbackRate = this.tl.speed;
   }
 
   destroy(): void {
@@ -155,6 +224,11 @@ export class BoardView {
     this.cells.forEach((c, i) => this.label(c.root, i));
   }
 
+  private colFrac(i: number): number {
+    const n = this.board.size;
+    return n > 1 ? (i % n) / (n - 1) : 0.5;
+  }
+
   /** center of a cell relative to the tray, in CSS px */
   center(i: number): { x: number; y: number } {
     const c = this.cells[i]!.root;
@@ -180,9 +254,11 @@ export class BoardView {
       if (this.board.hardness[i] === 0) return;
       const want = maskHas(mask, i);
       if (c.root.classList.contains('is-water') === want) return;
-      const d = opts.stagger?.(i) ?? 0;
-      if (d > 0 && !reducedMotion()) setTimeout(() => c.root.classList.toggle('is-water', want), d);
-      else c.root.classList.toggle('is-water', want);
+      if (opts.stagger) this.animIce(i, want, opts.stagger(i));
+      else {
+        c.ice.getAnimations().forEach((a) => a.cancel());
+        c.root.classList.toggle('is-water', want);
+      }
     });
     this.relabel();
   }
@@ -195,6 +271,7 @@ export class BoardView {
         if (animate) {
           const p = this.center(i);
           this.particles.steam(p.x, p.y, 3);
+          sfx.remove(this.colFrac(i));
         }
       }
     }
@@ -203,6 +280,7 @@ export class BoardView {
         this.cells[i]!.root.classList.add('has-ember');
         if (animate) {
           const p = this.center(i);
+          sfx.place(this.colFrac(i));
           this.particles.sparks(p.x, p.y, 7, 0.8);
           anim(this.cells[i]!.ring, [
             { transform: 'scale(.35)', opacity: 0.7 },
@@ -226,6 +304,7 @@ export class BoardView {
     c.root.classList.add('is-probed');
     if (animate) {
       const p = this.center(i);
+      sfx.probe(this.colFrac(i));
       this.particles.glow(p.x, p.y, 34);
       anim(c.probe, [{ filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], { duration: 500, easing: EASE_OUT });
     }
@@ -354,31 +433,27 @@ export class BoardView {
     const n = this.board.size;
     const tl = new Timeline();
     this.tl = tl;
+    this.times = times;
     this.skipTaps = 0;
-    tl.onSpeed = (s) => this.el.style.setProperty('--speed', String(s));
-    this.el.style.setProperty('--speed', '1');
+    tl.onSpeed = (s) => this.el.getAnimations({ subtree: true }).forEach((a) => (a.playbackRate = s));
 
-    // 1. refreeze (ice returns top to bottom)
-    this.el.classList.add('refreeze');
-    const frozen = this.cells.filter((c, i) => this.board.hardness[i] !== 0 && c.root.classList.contains('is-water'));
-    frozen.forEach((c) => {
-      const r = Math.floor(Number(c.root.dataset.i) / n);
-      tl.at(reduced ? 0 : r * 16, () => {
-        c.root.classList.remove('is-water');
-        anim(c.ice, [{ transform: 'scale(1.06)', opacity: 0.4 }, { transform: 'scale(1)', opacity: 0.96 }], {
-          duration: 300 / tl.speed,
-          easing: EASE_OUT,
-        });
-      });
+    // 1. refreeze (ice returns top to bottom, scheduled on the compositor)
+    const frozen: number[] = [];
+    this.cells.forEach((c, i) => {
+      if (this.board.hardness[i] !== 0 && c.root.classList.contains('is-water')) frozen.push(i);
     });
-    tl.at(0, () => this.showContour(true));
-    tl.at(260, () => this.el.classList.remove('refreeze'));
+    tl.at(0, () => {
+      this.showContour(true);
+      for (const i of frozen) this.animIce(i, false, Math.floor(i / n) * 22 + (i % n) * 4, 380);
+      if (frozen.length) sfx.whoosh();
+    });
 
-    const T0 = frozen.length ? 380 : 120;
+    const T0 = frozen.length ? 520 : 140;
     const step = reduced ? 250 : Math.max(170, Math.min(320, Math.round(1800 / (hours + 1))));
 
     // 2. ignite
     tl.at(T0, () => {
+      sfx.ignite();
       for (const e of embers) {
         anim(this.cells[e]!.ember, [{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], {
           duration: 380,
@@ -399,12 +474,17 @@ export class BoardView {
       const jitter = reduced ? 0 : hash32(i, t) % 46;
       tl.at(T0 + t * step + jitter, () => this.meltCell(i, reduced, Math.min(4, steamBudget + 1)));
     }
-    for (let hr = 0; hr <= hours; hr++) tl.at(T0 + hr * step, () => hooks.onHour?.(hr));
+    for (let hr = 0; hr <= hours; hr++)
+      tl.at(T0 + hr * step, () => {
+        hooks.onHour?.(hr);
+        if (hr > 0) sfx.hour(hr);
+      });
 
     // 4. settle shimmer on what survived
     const end = T0 + hours * step + 420;
     tl.at(end, () => {
       if (reduced) return;
+      sfx.settle();
       let k = 0;
       this.cells.forEach((c, i) => {
         if (this.board.hardness[i] === 0 || c.root.classList.contains('is-water')) return;
@@ -419,7 +499,6 @@ export class BoardView {
     clearTimeout(hintTimer);
     this.skipHint.classList.remove('is-on');
     this.tl = null;
-    this.el.style.setProperty('--speed', '1');
     this.water = maskFromCells(melting);
     this.relabel();
     if (this.skipTaps < 2) await wait(reduced ? 60 : 240);
@@ -427,8 +506,9 @@ export class BoardView {
 
   private meltCell(i: number, reduced: boolean, steam: number): void {
     const c = this.cells[i]!;
-    c.root.classList.add('is-water');
+    this.animIce(i, true);
     if (reduced) return;
+    sfx.drip(this.times?.[i] ?? 0, this.colFrac(i));
     anim(c.heat, [{ opacity: 0 }, { opacity: 0.75, offset: 0.35 }, { opacity: 0 }], { duration: 300, easing: 'ease-out' });
     anim(c.ring, [
       { transform: 'scale(.35)', opacity: 0.6 },
@@ -445,12 +525,11 @@ export class BoardView {
     this.skipTaps++;
     if (this.skipTaps === 1) {
       tl.setSpeed(4);
-      this.el.getAnimations({ subtree: true }).forEach((a) => (a.playbackRate = 4));
     } else {
-      this.el.classList.add('instant');
       tl.flush();
-      this.el.getAnimations({ subtree: true }).forEach((a) => a.finish());
-      requestAnimationFrame(() => requestAnimationFrame(() => this.el.classList.remove('instant')));
+      this.el.getAnimations({ subtree: true }).forEach((a) => {
+        if (a.effect?.getTiming().iterations !== Infinity) a.finish();
+      });
     }
   }
 
@@ -496,8 +575,14 @@ export class BoardView {
     const reduced = reducedMotion();
     if (!reduced) await wait(350);
     for (const e of answer) {
-      this.setEmbers([...this.embers, e], !reduced);
-      if (!reduced) await wait(300);
+      this.setEmbers([...this.embers, e], false);
+      sfx.reveal(this.colFrac(e));
+      if (!reduced) {
+        const p = this.center(e);
+        this.particles.sparks(p.x, p.y, 12, 1);
+        anim(this.cells[e]!.ring, [{ transform: 'scale(.35)', opacity: 0.8 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 600, easing: EASE_OUT });
+        await wait(300);
+      }
     }
     this.setAnswer(answer);
     this.setWater(target, { stagger: (i) => 80 + (times[i] ?? 0) * 70 });
@@ -507,7 +592,7 @@ export class BoardView {
 
   shake(): void {
     if (reducedMotion()) return;
-    anim(this.tray, [
+    anim(this.stage, [
       { transform: 'translateX(0)' },
       { transform: 'translateX(-4px)' },
       { transform: 'translateX(3px)' },
