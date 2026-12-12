@@ -577,3 +577,12 @@ Never cut, because these carry the judging weights:
 - The result sheet with answer reveal.
 - Reduced-motion support.
 - The live deploy.
+
+---
+
+## Progress log
+- Step 1 done: repo public at github.com/suryabhattiprol/thaw, Pages workflow live.
+- Step 2 done: engine, solver, generator, golden freeze. 730/730 valid, unique, relaxed 0, p95 about 3ms.
+- Steps 3 to 6 done (merged): visual system, board, melt choreography, probes, diff overlay, daily loop, sheets, warm-up, reduced motion, keyboard, aria. Deviations: toasts moved to the top (they covered controls); archive, stats and help are sheets rather than routes.
+- Step 7 partial: desktop and 375px flows verified in the Browser pane (win, loss, skip, share, reduced motion, no overflow). Frame-time measurement NOT verified: the pane renders throttled at about 1 fps when the Claude window is not in front.
+- Step 8: README and Devpost copy written; deploy pending verification.
