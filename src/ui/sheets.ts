@@ -1,0 +1,199 @@
+import { PROFILES, WEEKDAYS } from '../engine/difficulty';
+import { dayForNumber, formatDay, msUntilLocalMidnight } from '../engine/date';
+import { anim, EASE_OUT, reducedMotion, setReducedOverride } from '../fx/motion';
+import { type GameState, score } from '../game/game';
+import { share, shareText } from '../game/share';
+import { type Stats, liveStreak } from '../game/stats';
+import { loadGame, loadSettings, saveSettings } from '../game/storage';
+import { ICON } from './icons';
+import { countUp, openSheet } from './sheet';
+import { toast } from './toast';
+
+export const DIFF_COLOR: Record<string, string> = {
+  gentle: '#7cffb2',
+  easy: '#b4f58c',
+  medium: '#ffd36b',
+  hard: '#ff9a3c',
+  hardest: '#ff5f5f',
+};
+
+const el = (html: string): HTMLElement => {
+  const d = document.createElement('div');
+  d.innerHTML = html.trim();
+  return d.firstElementChild as HTMLElement;
+};
+
+export function fmtCountdown(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
+
+function statsRow(st: Stats, today: number): HTMLElement {
+  const row = el(`<div class="stats-row">
+    <div class="stat"><b data-k="played">0</b><span>Played</span></div>
+    <div class="stat"><b data-k="win">0</b><span>Win %</span></div>
+    <div class="stat"><b data-k="streak" class="flame">0</b><span>Streak</span></div>
+    <div class="stat"><b data-k="best">0</b><span>Best</span></div>
+  </div>`);
+  const set = (k: string, v: number, suf = '') => countUp(row.querySelector<HTMLElement>(`[data-k="${k}"]`)!, v, 650, suf);
+  requestAnimationFrame(() => {
+    set('played', st.played);
+    set('win', st.played ? Math.round((100 * st.wins) / st.played) : 0);
+    set('streak', liveStreak(st, today));
+    set('best', st.maxStreak);
+  });
+  return row;
+}
+
+export function openResult(s: GameState, label: string, st: Stats, today: number, onArchive: () => void): void {
+  const won = s.status === 'won';
+  const isDaily = s.number === today;
+  const body = el(`<div class="result ${won ? 'is-won' : 'is-lost'}">
+    <div class="result__badge">${won ? ICON.fire : ICON.snowFill}</div>
+    <h3>${won ? 'Thawed!' : 'Frozen'}</h3>
+    <p class="result__sub"></p>
+    <div class="scorecard">
+      <div class="scorecard__big">${score(s)}</div>
+      <div class="scorecard__parts"><div><b>${s.probes.length}</b> probe${s.probes.length === 1 ? '' : 's'}</div><div><b>${s.attempts.length}</b> melt${s.attempts.length === 1 ? '' : 's'}</div><div>lower is better</div></div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-primary" data-act="share">${ICON.share}<span>Share result</span></button>
+      <button class="btn" data-act="archive">${ICON.archive}<span>Play past puzzles</span></button>
+    </div>
+    <div class="countdown">${isDaily ? 'Next THAW in' : 'Today\'s THAW is waiting'}<b class="mono"></b></div>
+  </div>`);
+  const { weekday } = dayForNumber(s.number);
+  body.querySelector('.result__sub')!.textContent = won
+    ? `Puzzle #${s.number} · ${WEEKDAYS[weekday]}, ${label}. You found every ember.`
+    : `Puzzle #${s.number} · ${WEEKDAYS[weekday]}, ${label}. The answer is on the board.`;
+  if (isDaily) body.insertBefore(statsRow(st, today), body.querySelector('.sheet-actions'));
+  const cd = body.querySelector<HTMLElement>('.countdown b')!;
+  const tick = () => (cd.textContent = isDaily ? fmtCountdown(msUntilLocalMidnight(new Date())) : '');
+  tick();
+  const timer = setInterval(tick, 1000);
+  const sheet = openSheet('', body, { onClose: () => clearInterval(timer), label: won ? 'Puzzle solved' : 'Puzzle failed' });
+  body.querySelector('[data-act="share"]')!.addEventListener('click', async () => {
+    const r = await share(shareText(s));
+    if (r === 'copied') toast('Copied to clipboard');
+    else if (r === 'failed') toast('Could not copy. Try again.');
+  });
+  body.querySelector('[data-act="archive"]')!.addEventListener('click', async () => {
+    await sheet.close();
+    onArchive();
+  });
+  if (!reducedMotion()) {
+    anim(body.querySelector('.result__badge'), [{ transform: 'scale(.4) rotate(-20deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
+      duration: 600,
+      delay: 120,
+      easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+      fill: 'backwards',
+    });
+    anim(body.querySelector('h3'), [{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
+      duration: 420,
+      delay: 220,
+      easing: EASE_OUT,
+      fill: 'backwards',
+    });
+  }
+}
+
+export function openStats(st: Stats, today: number): void {
+  const body = document.createElement('div');
+  body.appendChild(statsRow(st, today));
+  const max = Math.max(1, ...Object.values(st.hist));
+  const hist = el(`<div><div class="hud__label" style="margin-bottom:8px">Winning scores</div><div class="hist"></div></div>`);
+  const wrap = hist.querySelector('.hist')!;
+  for (let k = 1; k <= 10; k++) {
+    const v = st.hist[String(k)] ?? 0;
+    const row = el(`<div class="hist__row"><span>${k === 10 ? '10+' : k}</span><div class="hist__bar">${v}</div></div>`);
+    const bar = row.querySelector<HTMLElement>('.hist__bar')!;
+    bar.style.width = `${Math.max(8, (100 * v) / max)}%`;
+    if (v === max && v > 0) bar.classList.add('is-hi');
+    anim(bar, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 520, delay: 80 + k * 30, easing: EASE_OUT, fill: 'backwards' });
+    wrap.appendChild(row);
+  }
+  body.appendChild(hist);
+  if (!st.played) body.appendChild(el(`<p style="color:var(--text-muted);text-align:center;margin:14px 0 0">Finish today's puzzle to start your streak.</p>`));
+  openSheet('Statistics', body);
+}
+
+export function openArchive(today: number, current: number, go: (n: number) => void): void {
+  const grid = el(`<div class="archive"></div>`);
+  for (let n = today; n >= 1; n--) {
+    const g = loadGame(n);
+    const { weekday } = dayForNumber(n);
+    const label = PROFILES[weekday]!.label;
+    const status = g?.status === 'won' ? `${score(g)}` : g?.status === 'lost' ? '✕' : g?.attempts.length || g?.probes.length ? '•' : '';
+    const t = el(`<button class="atile"><i class="dot"></i><span class="status"></span><b>${n}</b><small>${formatDay(n)}</small></button>`);
+    t.style.setProperty('--diff', DIFF_COLOR[label]!);
+    t.querySelector('.status')!.textContent = status;
+    t.setAttribute('aria-label', `Puzzle ${n}, ${formatDay(n)}, ${WEEKDAYS[weekday]} ${label}${g?.status === 'won' ? `, solved with score ${score(g)}` : g?.status === 'lost' ? ', frozen' : ''}`);
+    if (g?.status === 'won') t.classList.add('is-won');
+    if (g?.status === 'lost') t.classList.add('is-lost');
+    if (n === current) t.classList.add('is-current');
+    t.addEventListener('click', async () => {
+      await sheet.close();
+      go(n);
+    });
+    grid.appendChild(t);
+  }
+  const body = document.createElement('div');
+  body.appendChild(el(`<p style="margin:-6px 0 14px;color:var(--text-muted);font-size:.9rem">Every day since launch. Past puzzles never touch your streak.</p>`));
+  body.appendChild(grid);
+  const sheet = openSheet('Archive', body);
+}
+
+const mini = (cells: string[], cols: 2 | 3) =>
+  `<div class="mini mini--${cols}">${cells.join('')}</div>`;
+const ice = (hd: number, extra = '') =>
+  `<div class="cell ${extra}" data-h="${hd}"><div class="cell__well"></div><div class="cell__ice"><div class="cell__dots">${'<i></i>'.repeat(hd)}</div></div><div class="cell__heat"></div><div class="cell__ember"><b></b></div><div class="cell__mark"></div><div class="cell__probe"></div></div>`;
+const water = (extra = '') => ice(1, `is-water ${extra}`);
+const rock = () => `<div class="cell is-rock" data-h="0"><div class="cell__rock"></div></div>`;
+
+export function openHelp(onWarmup: () => void, onReduced: () => void): void {
+  const body = el(`<div>
+    <div class="help-row">${mini([ice(1), ice(2), ice(3)], 3)}<p><b>Heat spreads one cell at a time.</b> Thin ice (1 dot) melts in 1 hour, thick ice (3 dots) takes 3.</p></div>
+    <div class="help-row">${mini([water(), water('has-ember'), water(), ice(2), water(), ice(1)], 3)}<p><b>Hidden embers melted this sculpture.</b> Place the same number of embers where you think they started.</p></div>
+    <div class="help-row">${mini([water('is-probed'), ice(2), rock(), water()], 2)}<p><b>Probe</b> a melted cell to read the hour it melted. Each probe costs 1 point. Rocks block heat.</p></div>
+    <div class="help-row">${mini([ice(2, 'mk-melt'), water('mk-ice')], 2)}<p><b>Melt</b> to test. <span style="color:var(--miss-melt)">Red</span> cells should have melted, <span style="color:var(--frost)">cyan</span> ones should have stayed ice. You get 4 melts.</p></div>
+    <div class="help-foot"><b>Score = probes + melts.</b> Lower is better. A new sculpture freezes every midnight.
+      <div class="ramp"></div></div>
+    <div class="setting"><span>Reduce motion</span><button class="switch" role="switch" aria-label="Reduce motion"></button></div>
+    <div class="setting"><span>New here?</span><button class="linkbtn" data-act="warmup">Replay the warm-up</button></div>
+  </div>`);
+  body.querySelectorAll<HTMLElement>('.is-probed .cell__probe').forEach((p) => (p.textContent = '2h'));
+  const mk = (cls: string, mark: 'melt' | 'ice') =>
+    body.querySelectorAll<HTMLElement>(`.${cls}`).forEach((c) => {
+      c.dataset.mark = mark;
+      c.querySelector('.cell__mark')!.innerHTML = mark === 'melt' ? DROP : FLAKE;
+    });
+  mk('mk-melt', 'melt');
+  mk('mk-ice', 'ice');
+  const ramp = body.querySelector('.ramp')!;
+  [1, 2, 3, 4, 5, 6, 0].forEach((wd) => {
+    const p = PROFILES[wd]!;
+    const r = el(`<div>${WEEKDAYS[wd]!.slice(0, 3)}<i></i></div>`);
+    r.querySelector('i')!.setAttribute('style', `--diff:${DIFF_COLOR[p.label]}`);
+    r.title = `${p.k} embers, ${p.label}`;
+    ramp.appendChild(r);
+  });
+  const sw = body.querySelector<HTMLButtonElement>('.switch')!;
+  sw.setAttribute('aria-checked', String(reducedMotion()));
+  sw.addEventListener('click', () => {
+    const v = !reducedMotion();
+    setReducedOverride(v);
+    saveSettings({ ...loadSettings(), reduced: v });
+    sw.setAttribute('aria-checked', String(v));
+    onReduced();
+  });
+  body.querySelector('[data-act="warmup"]')!.addEventListener('click', async () => {
+    await sheet.close();
+    onWarmup();
+  });
+  const sheet = openSheet('How to play', body);
+}
+
+import { DROP_MARK as DROP, FLAKE_MARK as FLAKE } from './icons';

@@ -1,0 +1,391 @@
+import { WEEKDAYS } from '../engine/difficulty';
+import { dayForNumber, formatDay, msUntilLocalMidnight } from '../engine/date';
+import { type Puzzle, getPuzzle } from '../engine/generate';
+import { meltMask, meltTimes } from '../engine/sim';
+import { EASE_OUT, anim, wait } from '../fx/motion';
+import {
+  type GameState,
+  MAX_ATTEMPTS,
+  diffMarks,
+  isRejection,
+  melt,
+  newGame,
+  probe,
+  toggleEmber,
+} from '../game/game';
+import { recordDaily } from '../game/stats';
+import { loadGame, loadStats, saveGame, saveStats } from '../game/storage';
+import { BoardView } from './board';
+import { ICON, PIP_DEFS, PIP_SVG } from './icons';
+import { DIFF_COLOR, fmtCountdown, openArchive, openResult } from './sheets';
+import { toast } from './toast';
+
+type View = 'placing' | 'sim' | 'review' | 'done';
+
+const html = (s: string): HTMLElement => {
+  const d = document.createElement('div');
+  d.innerHTML = s.trim();
+  return d.firstElementChild as HTMLElement;
+};
+
+export class GameScreen {
+  readonly root: HTMLElement;
+  private p: Puzzle;
+  private s: GameState;
+  private board: BoardView;
+  private view: View = 'placing';
+  private probeMode = false;
+  private hud!: HTMLElement;
+  private chips: HTMLElement[] = [];
+  private pips: HTMLElement[] = [];
+  private probeCount!: HTMLElement;
+  private hourEl!: HTMLElement;
+  private btnProbe!: HTMLButtonElement;
+  private btnClear!: HTMLButtonElement;
+  private btnMain!: HTMLButtonElement;
+  private live!: HTMLElement;
+  private countdownChip: HTMLElement | null = null;
+  private timers: number[] = [];
+  private keyHandler = (e: KeyboardEvent) => this.onKey(e);
+
+  constructor(
+    readonly number: number,
+    readonly today: number,
+    private go: (n: number) => void,
+  ) {
+    this.p = getPuzzle(number);
+    this.s = loadGame(number) ?? newGame(number);
+    this.board = new BoardView(this.p.board);
+    this.root = this.build();
+    this.board.onCell = (i) => this.onCell(i);
+    this.restore();
+    document.addEventListener('keydown', this.keyHandler);
+  }
+
+  destroy(): void {
+    this.board.destroy();
+    this.timers.forEach((t) => clearInterval(t));
+    document.removeEventListener('keydown', this.keyHandler);
+  }
+
+  // ---------- build ----------
+
+  private build(): HTMLElement {
+    const { weekday } = dayForNumber(this.number);
+    const archive = this.number !== this.today;
+    const root = html(`<main class="screen"></main>`);
+
+    const meta = html(`<div class="meta">
+      <div class="meta__title"><span class="meta__num">${archive ? 'Archive ' : ''}#${this.number}</span><span class="meta__date">${WEEKDAYS[weekday]!.slice(0, 3)}, ${formatDay(this.number)}</span></div>
+      <div class="chips">
+        <span class="chip"><i class="dot"></i><b>${this.p.label}</b></span>
+        <span class="chip">Heat ran <b>${this.p.hours}h</b></span>
+      </div>
+    </div>`);
+    meta.querySelector<HTMLElement>('.dot')!.style.setProperty('--diff', DIFF_COLOR[this.p.label]!);
+    if (archive) {
+      const back = html(`<button class="chip chip--link">Back to today</button>`);
+      back.addEventListener('click', () => this.go(this.today));
+      meta.querySelector('.chips')!.prepend(back);
+    }
+
+    this.hud = html(`<div class="hud" aria-label="Status">
+      <div class="hud__group"><span class="hud__label">Embers</span><span class="ember-chips" style="display:flex;gap:6px"></span></div>
+      <div class="hud__center">
+        <div class="pips" aria-label="Melts left"></div>
+        <div class="hour"><span class="hud__label">Hour</span><span class="hour__digits"><span class="roll"><span>0</span></span></span><span class="hud__label">of ${this.p.hours}</span></div>
+      </div>
+      <div class="hud__group"><span class="probe-count" aria-label="Probes used">${ICON.thermo}<span>0</span></span></div>
+    </div>`);
+    const chipWrap = this.hud.querySelector('.ember-chips')!;
+    for (let i = 0; i < this.p.k; i++) {
+      const c = html(`<i class="ember-chip"></i>`);
+      this.chips.push(c);
+      chipWrap.appendChild(c);
+    }
+    const pipWrap = this.hud.querySelector('.pips')!;
+    pipWrap.insertAdjacentHTML('beforeend', PIP_DEFS);
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      const pip = html(`<span class="pip">${PIP_SVG}</span>`);
+      this.pips.push(pip);
+      pipWrap.appendChild(pip);
+    }
+    this.probeCount = this.hud.querySelector('.probe-count span')!;
+    this.hourEl = this.hud.querySelector('.roll')!;
+
+    const controls = html(`<div class="controls">
+      <button class="btn" data-act="probe" aria-pressed="false" title="Probe (P)">${ICON.thermo}<span>Probe</span></button>
+      <button class="btn" data-act="clear" title="Pick up all embers">${ICON.undo}<span>Clear</span></button>
+      <button class="btn btn-primary" data-act="main" title="Melt (M)"></button>
+    </div>`);
+    this.btnProbe = controls.querySelector('[data-act="probe"]')!;
+    this.btnClear = controls.querySelector('[data-act="clear"]')!;
+    this.btnMain = controls.querySelector('[data-act="main"]')!;
+    this.btnProbe.addEventListener('click', () => this.toggleProbe());
+    this.btnClear.addEventListener('click', () => this.clear());
+    this.btnMain.addEventListener('click', () => this.main());
+
+    this.live = html(`<div class="sr-only" aria-live="polite"></div>`);
+    root.append(meta, this.hud, this.board.tray, controls, this.live);
+    return root;
+  }
+
+  // ---------- state sync ----------
+
+  private restore(): void {
+    const p = this.p;
+    this.board.drawContour(p.target);
+    requestAnimationFrame(() => this.board.drawContour(p.target));
+    this.s.probes.forEach((c) => this.board.setProbe(c, p.times[c]!, false));
+    if (this.s.status === 'playing') {
+      this.board.setWater(p.target);
+      this.board.setEmbers(this.s.placed, false);
+      const last = this.s.attempts[this.s.attempts.length - 1];
+      if (last) this.board.setMarks(diffMarks(p, meltMask(p.board, last.embers, p.hours)));
+      this.setView('placing');
+    } else {
+      this.showFinal(false);
+      if (this.number === this.today) this.timers.push(window.setTimeout(() => this.openResult(), 650));
+    }
+    this.syncHud(false);
+  }
+
+  private showFinal(animate: boolean): void {
+    const p = this.p;
+    this.board.setWater(p.target);
+    this.board.setEmbers(p.embers, animate);
+    this.board.setAnswer(p.embers);
+    this.board.setMarks(null);
+    if (this.s.status === 'won') this.board.showContour(true, true);
+    else this.board.tray.classList.add('is-frozen');
+    this.setView('done');
+    this.startCountdown();
+  }
+
+  private setView(v: View): void {
+    this.view = v;
+    if (v !== 'placing') this.probeMode = false;
+    this.board.setMode(v === 'placing' ? (this.probeMode ? 'probing' : 'placing') : v);
+    this.hud.classList.toggle('is-sim', v === 'sim');
+    this.syncControls();
+  }
+
+  private syncControls(): void {
+    const v = this.view;
+    const need = this.p.k - this.s.placed.length;
+    const main = this.btnMain;
+    main.classList.remove('btn-cool');
+    this.btnProbe.classList.toggle('is-active', this.probeMode);
+    this.btnProbe.setAttribute('aria-pressed', String(this.probeMode));
+    this.btnProbe.disabled = v !== 'placing';
+    this.btnClear.disabled = v !== 'placing' || this.s.placed.length === 0;
+    if (v === 'placing') {
+      main.disabled = need > 0;
+      main.innerHTML = need > 0 ? `<span>Place ${need} more ember${need === 1 ? '' : 's'}</span>` : `${ICON.flame}<span>Melt</span>`;
+    } else if (v === 'sim') {
+      main.disabled = true;
+      main.innerHTML = '<span>Melting...</span>';
+    } else if (v === 'review') {
+      main.disabled = false;
+      main.classList.add('btn-cool');
+      main.innerHTML = `${ICON.back}<span>Adjust embers</span>`;
+    } else {
+      main.disabled = false;
+      main.innerHTML = `${this.s.status === 'won' ? ICON.fire : ICON.snow}<span>See results</span>`;
+    }
+  }
+
+  private syncHud(animate = true): void {
+    this.chips.forEach((c, i) => c.classList.toggle('is-on', i < this.s.placed.length));
+    this.pips.forEach((pip, i) => pip.classList.toggle('is-used', i < this.s.attempts.length));
+    const prev = this.probeCount.textContent;
+    this.probeCount.textContent = String(this.s.probes.length);
+    if (animate && prev !== this.probeCount.textContent) {
+      this.probeCount.parentElement!.classList.remove('pulse');
+      void this.probeCount.parentElement!.offsetWidth;
+      this.probeCount.parentElement!.classList.add('pulse');
+    }
+  }
+
+  private save(): void {
+    saveGame(this.s);
+  }
+
+  private say(msg: string): void {
+    this.live.textContent = msg;
+  }
+
+  // ---------- input ----------
+
+  private onCell(i: number): void {
+    if (this.view === 'review') {
+      this.backToSculpture();
+      return;
+    }
+    if (this.view !== 'placing') return;
+    if (this.probeMode) return this.doProbe(i);
+    const r = toggleEmber(this.s, this.p, i);
+    if (isRejection(r)) {
+      this.board.nudge(i);
+      if (r === 'rock') toast('Rocks block heat. Embers can\'t sit on them.');
+      else if (r === 'full') toast(`All ${this.p.k} embers placed. Tap one to pick it up.`);
+      return;
+    }
+    this.s = r;
+    this.save();
+    this.board.setEmbers(this.s.placed);
+    this.syncHud();
+    this.syncControls();
+    const chip = this.chips[this.s.placed.length - 1];
+    if (this.s.placed.includes(i) && chip) anim(chip, [{ transform: 'scale(.6)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(0.34,1.56,0.64,1)' });
+    this.say(this.s.placed.includes(i) ? 'Ember placed' : 'Ember removed');
+  }
+
+  private doProbe(i: number): void {
+    const r = probe(this.s, this.p, i);
+    if (isRejection(r)) {
+      this.board.nudge(i);
+      toast(r === 'rock' ? 'Rocks never melt.' : 'Probes read melted cells only.');
+      return;
+    }
+    const fresh = r.probes.length !== this.s.probes.length;
+    this.s = r;
+    this.save();
+    this.board.setProbe(i, this.p.times[i]!, fresh);
+    this.syncHud();
+    this.probeMode = false;
+    this.setView('placing');
+    this.say(`Melted at hour ${this.p.times[i]}`);
+  }
+
+  private toggleProbe(): void {
+    if (this.view !== 'placing') return;
+    this.probeMode = !this.probeMode;
+    this.setView('placing');
+    if (this.probeMode) toast('Tap a melted cell to read its hour (+1 point)');
+  }
+
+  private clear(): void {
+    if (this.view !== 'placing' || !this.s.placed.length) return;
+    this.s = { ...this.s, placed: [] };
+    this.save();
+    this.board.setEmbers([]);
+    this.syncHud();
+    this.syncControls();
+  }
+
+  private main(): void {
+    if (this.view === 'placing') void this.doMelt();
+    else if (this.view === 'review') this.backToSculpture();
+    else if (this.view === 'done') this.openResult();
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    if (document.querySelector('.sheet-root') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'p') this.toggleProbe();
+    else if (k === 'm' && this.view === 'placing' && !this.btnMain.disabled) void this.doMelt();
+    else if (k === ' ' && this.board.simulating) {
+      e.preventDefault();
+      this.board.skip();
+    }
+  }
+
+  // ---------- melt flow ----------
+
+  private async doMelt(): Promise<void> {
+    const r = melt(this.s, this.p);
+    if (isRejection(r)) {
+      if (r === 'needEmbers') {
+        anim(this.btnMain, [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], { duration: 260 });
+      }
+      return;
+    }
+    this.s = r.state;
+    this.save();
+    this.board.setMarks(null);
+    this.setView('sim');
+    const times = meltTimes(this.p.board, r.state.attempts[r.state.attempts.length - 1]!.embers);
+    await this.board.playMelt(this.s.placed, times, this.p.hours, { onHour: (h) => this.rollHour(h) });
+    this.syncHud();
+
+    if (r.won) {
+      this.say('Solved! Every ember found.');
+      this.finishDaily();
+      this.setView('done');
+      await this.board.winFx(this.p.embers, this.p.times, this.p.hours);
+      this.board.setAnswer(this.p.embers);
+      this.startCountdown();
+      this.openResult();
+      return;
+    }
+
+    this.setView('review');
+    this.board.setMarks(r.marks, true);
+    this.board.shake();
+    const left = MAX_ATTEMPTS - this.s.attempts.length;
+    const off = r.marks.size;
+    this.say(`${off} cells off. ${left} melts left.`);
+    if (this.s.status === 'lost') {
+      toast(`${off} cell${off === 1 ? '' : 's'} off. Out of melts.`);
+      await wait(1100);
+      this.finishDaily();
+      await this.board.lossFx(this.p.embers, this.p.target, this.p.times);
+      this.setView('done');
+      this.startCountdown();
+      this.openResult();
+    } else {
+      toast(`${off} cell${off === 1 ? '' : 's'} off · ${left} melt${left === 1 ? '' : 's'} left`);
+    }
+  }
+
+  private rollHour(h: number): void {
+    const el = this.hourEl;
+    const prev = el.firstElementChild as HTMLElement | null;
+    const next = document.createElement('span');
+    next.textContent = String(h);
+    if (!prev || h === 0) {
+      el.replaceChildren(next);
+      return;
+    }
+    el.appendChild(next);
+    const a = anim(el, [{ transform: 'translateY(0)' }, { transform: 'translateY(-1.2em)' }], { duration: 180, easing: EASE_OUT });
+    if (!a) {
+      el.replaceChildren(next);
+      return;
+    }
+    el.style.display = 'inline-flex';
+    el.style.flexDirection = 'column';
+    void a.finished.then(() => el.replaceChildren(next)).catch(() => el.replaceChildren(next));
+  }
+
+  private backToSculpture(): void {
+    const n = this.p.board.size;
+    this.board.setWater(this.p.target, { stagger: (i) => Math.floor(i / n) * 18 });
+    this.board.showContour(false);
+    this.setView('placing');
+  }
+
+  private finishDaily(): void {
+    if (this.number !== this.today) return;
+    const st = recordDaily(loadStats(), this.number, this.s.status === 'won', this.s.probes.length + this.s.attempts.length);
+    saveStats(st);
+  }
+
+  private openResult(): void {
+    openResult(this.s, this.p.label, loadStats(), this.today, () =>
+      openArchive(this.today, this.number, (n) => this.go(n)),
+    );
+  }
+
+  private startCountdown(): void {
+    if (this.number !== this.today || this.countdownChip) return;
+    const chip = html(`<span class="chip">Next <b class="mono"></b></span>`);
+    this.root.querySelector('.chips')!.replaceChildren(chip);
+    const b = chip.querySelector('b')!;
+    const tick = () => (b.textContent = fmtCountdown(msUntilLocalMidnight(new Date())));
+    tick();
+    this.timers.push(window.setInterval(tick, 1000));
+    this.countdownChip = chip;
+  }
+}

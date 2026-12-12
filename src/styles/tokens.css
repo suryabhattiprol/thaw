@@ -1,0 +1,64 @@
+:root {
+  --bg-0: #060a13;
+  --bg-1: #0b1322;
+  --bg-2: #132038;
+  --surface: rgba(19, 32, 56, 0.62);
+  --surface-2: rgba(30, 48, 80, 0.55);
+  --surface-line: rgba(170, 215, 255, 0.12);
+  --text: #eaf6ff;
+  --text-muted: #8ba3bf;
+  --ice-1: #d6f2ff;
+  --ice-1-deep: #a9ddf7;
+  --ice-2: #8ccff0;
+  --ice-2-deep: #5ba9d6;
+  --ice-3: #4f8fc4;
+  --ice-3-deep: #2f66a0;
+  --ice-dot: rgba(6, 18, 36, 0.62);
+  --rock: #2b303b;
+  --rock-hi: #4a5262;
+  --water: #0c2f4d;
+  --water-sheen: #1f6c9e;
+  --ember-core: #ffe3a3;
+  --ember-mid: #ff9a3c;
+  --ember-edge: #ff4b2b;
+  --accent: #ff7a45;
+  --accent-ink: #1c0d06;
+  --frost: #7cf3ff;
+  --miss-melt: #ff6b6b;
+  --miss-ice: #7cf3ff;
+  --success: #7cffb2;
+  --probe: #ffb86b;
+
+  --font-display: 'Unbounded Variable', 'Unbounded', system-ui, sans-serif;
+  --font-ui: 'Manrope Variable', 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
+  --spring-snappy: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-soft: cubic-bezier(0.34, 1.3, 0.64, 1);
+  --speed: 1;
+
+  --page-pad: 10px;
+  --tray-pad: 8px;
+  --board: max(272px, min(calc(100vw - 2 * var(--page-pad) - 2 * var(--tray-pad) - 2px), 504px, calc(100dvh - 318px)));
+
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (min-width: 600px) {
+  :root {
+    --page-pad: 20px;
+    --tray-pad: 14px;
+  }
+}
