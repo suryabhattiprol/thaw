@@ -15,14 +15,13 @@
   transform-origin: 50% 70%;
   will-change: transform;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 22%),
-    linear-gradient(180deg, #1a2c4a, #0d1830);
+    radial-gradient(120% 90% at 50% 0%, rgba(140, 220, 255, 0.1), transparent 60%),
+    rgba(2, 16, 34, 0.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
-    0 10px 0 #091222,
-    0 11px 0 rgba(124, 243, 255, 0.06),
-    0 40px 70px -18px rgba(0, 0, 0, 0.8);
+    inset 0 0 0 1.5px rgba(200, 240, 255, 0.28),
+    inset 0 0 30px rgba(0, 10, 30, 0.5),
+    0 10px 0 rgba(4, 16, 34, 0.85),
+    0 40px 70px -18px rgba(0, 0, 0, 0.75);
 }
 @media (max-width: 599px) {
   .tray {
@@ -85,55 +84,58 @@
   pointer-events: none;
 }
 
-/* water basin: the lowest plane */
+/* open water: the ocean behind the board shows through; the well only darkens the hole */
 .cell__well {
-  background:
-    radial-gradient(120% 90% at 30% 18%, rgba(90, 190, 255, 0.45), transparent 55%),
-    linear-gradient(180deg, #0f3a5e, #0a2640 70%, #081d33);
+  border-radius: 26%;
+  background: radial-gradient(circle at 40% 30%, rgba(120, 210, 255, 0.12), rgba(20, 90, 140, 0.06) 45%, rgba(0, 10, 24, 0.18));
   box-shadow:
-    inset 0 5cqw 8cqw rgba(0, 6, 16, 0.65),
-    inset 0 -1px 0 rgba(124, 243, 255, 0.16);
-}
-.cell__well::after {
-  content: '';
-  position: absolute;
-  left: 18%;
-  top: 30%;
-  width: 40%;
-  height: 12%;
-  border-radius: 50%;
-  background: rgba(210, 245, 255, 0.2);
-  filter: blur(1px);
+    inset 0 0 0 1px rgba(150, 230, 255, 0.14),
+    inset 0 3cqw 6cqw rgba(0, 6, 16, 0.22);
+  transition: background 420ms var(--ease-out), box-shadow 420ms var(--ease-out);
 }
 
-/* ice block: a raised face with an extruded side */
+/* ice floe: a jagged textured face over a darker extruded side, both cut by the same outline */
 .cell__ice {
-  inset: 0 0 var(--depth) 0;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 46%),
-    linear-gradient(165deg, var(--f), var(--fd));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -2px 3px rgba(0, 30, 70, 0.14),
-    0 var(--depth) 0 var(--side),
-    0 calc(var(--depth) + 2cqw) 7cqw rgba(0, 6, 18, 0.55);
+  border-radius: 0;
+  filter: drop-shadow(0 3cqw 4cqw rgba(0, 8, 22, 0.6));
   transform-origin: 50% 100%;
   will-change: transform, opacity;
   translate: 0 0;
   transition: translate 180ms var(--ease-out);
 }
-.cell__ice::after {
+.ice__side,
+.ice__face {
+  position: absolute;
+  inset: 0 0 var(--depth) 0;
+  clip-path: var(--shape, inset(0 round 22%));
+}
+.ice__side {
+  transform: translateY(var(--depth));
+  background: var(--side-tex) center / cover, var(--side);
+}
+.ice__face {
+  background: var(--face-tex) var(--tex-pos, 0 0) / 170% 170%, linear-gradient(165deg, var(--f), var(--fd));
+}
+.ice__face::before {
+  /* snow lip on the upper edge and a soft lower shade */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 22%),
+    linear-gradient(0deg, rgba(10, 40, 80, 0.22), rgba(10, 40, 80, 0) 30%);
+}
+.ice__face::after {
   /* shimmer band, swept on settle */
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.65) 50%, transparent 62%);
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.7) 50%, transparent 62%);
   background-size: 260% 100%;
   background-position: 120% 0;
   opacity: 0;
 }
-.cell.shimmer .cell__ice::after {
+.cell.shimmer .ice__face::after {
   animation: shimmer 640ms var(--ease-inout) var(--delay, 0ms) both;
 }
 @keyframes shimmer {
@@ -148,77 +150,75 @@
 }
 
 .cell[data-h='1'] {
-  --f: #e4f7ff;
-  --fd: #b4e2f8;
-  --side: #7fb6d6;
+  --f: #f2fbff;
+  --fd: #bfe6f8;
+  --side: #8cc3e0;
+  --face-tex: var(--tex-ice-1-0);
+  --side-tex: var(--tex-side-1);
 }
 .cell[data-h='2'] {
-  --f: #9fd9f4;
-  --fd: #64b0dc;
-  --side: #3678aa;
+  --f: #b9e3f7;
+  --fd: #6db6df;
+  --side: #3d7fb0;
+  --face-tex: var(--tex-ice-2-0);
+  --side-tex: var(--tex-side-2);
 }
 .cell[data-h='3'] {
-  --f: #5f9fd2;
-  --fd: #376fa8;
-  --side: #1d4473;
+  --f: #7fb6de;
+  --fd: #3c74ab;
+  --side: #1f4a7a;
+  --face-tex: var(--tex-ice-3-0);
+  --side-tex: var(--tex-side-3);
 }
 
 .cell__dots {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 13%;
+  bottom: 14%;
   display: flex;
   justify-content: center;
   gap: 6cqw;
 }
 .cell__dots i {
-  width: 9.5cqw;
-  height: 9.5cqw;
+  width: 10cqw;
+  height: 10cqw;
   border-radius: 50%;
-  background: rgba(8, 28, 54, 0.55);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-.cell[data-h='3'] .cell__dots i {
-  background: rgba(3, 12, 28, 0.6);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: radial-gradient(circle at 40% 35%, rgba(40, 80, 120, 0.75), rgba(6, 22, 44, 0.85));
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 1px 1px rgba(0, 0, 0, 0.4);
 }
 
-/* melted: the block has sunk into the water */
+/* melted: the floe sinks into the sea */
 .cell.is-water .cell__ice {
   opacity: 0;
   transform: translateY(14%) scale(0.86);
 }
 
-/* rock: a taller dark block */
+/* rock: a taller jagged granite outcrop */
 .cell.is-rock {
   cursor: default;
 }
 .cell__rock {
-  inset: 0 0 13cqw 0;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 40%),
-    radial-gradient(circle at 30% 22%, #545d6e, #2d323d 70%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 13cqw 0 #141820,
-    0 calc(13cqw + 3cqw) 9cqw rgba(0, 0, 0, 0.65);
+  border-radius: 0;
+  filter: drop-shadow(0 3cqw 4cqw rgba(0, 0, 0, 0.65));
 }
-.cell__rock::after {
-  content: '';
+.rock__side,
+.rock__face {
   position: absolute;
-  left: 24%;
-  top: 30%;
-  width: 44%;
-  height: 32%;
-  border-top: 1.5px solid rgba(0, 0, 0, 0.32);
-  border-right: 1.5px solid rgba(0, 0, 0, 0.24);
-  border-radius: 0 40% 0 0;
-  transform: rotate(var(--crack, 18deg));
+  inset: 0 0 14cqw 0;
+  clip-path: var(--shape, inset(0 round 22%));
 }
-.cell[data-chip='1'],
-.cell[data-chip='3'] {
-  --crack: -30deg;
+.rock__side {
+  transform: translateY(14cqw);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.7)), var(--rock-tex, var(--tex-rock-0)) center / cover, #20242c;
+}
+.rock__face {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.3)),
+    var(--rock-tex, var(--tex-rock-0)) center / 140% 140%,
+    #3a404c;
 }
 
 /* heat flash and warm tint */
@@ -229,16 +229,17 @@
   will-change: opacity;
 }
 .cell.has-ember:not(.is-water) .cell__heat {
-  opacity: 0.2;
+  opacity: 0.25;
 }
 
-/* ember: a glossy sphere with a ground shadow */
+/* ember: a living flame */
 .cell__ember {
-  inset: 20%;
-  border-radius: 50%;
+  inset: 8% 14% 14%;
+  border-radius: 0;
   z-index: 3;
   opacity: 0;
   transform: scale(0.3);
+  transform-origin: 50% 85%;
   translate: 0 0;
   transition:
     transform 360ms var(--spring-snappy),
@@ -248,31 +249,23 @@
 .cell:not(.is-water) .cell__ember {
   translate: 0 -5cqw;
 }
-.cell__ember b {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, #fffaf0 0 5%, #ffe6a8 13%, #ffa142 45%, #f04a22 82%, #b9300f 100%);
-  box-shadow:
-    inset -2cqw -3cqw 5cqw rgba(140, 20, 0, 0.45),
-    inset 1cqw 1.5cqw 3cqw rgba(255, 255, 255, 0.35);
-}
 .cell__ember::before {
+  /* warm light pool */
   content: '';
   position: absolute;
-  inset: -72%;
+  inset: -40% -55% -30%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 150, 70, 0.55), rgba(255, 75, 43, 0.18) 42%, transparent 68%);
-  animation: breathe 2.4s ease-in-out var(--phase, 0s) infinite alternate;
+  background: radial-gradient(circle at 50% 70%, rgba(255, 150, 60, 0.55), rgba(255, 70, 30, 0.18) 40%, transparent 66%);
+  animation: breathe 1.6s ease-in-out var(--phase, 0s) infinite alternate;
   will-change: transform, opacity;
 }
 .cell__ember::after {
   content: '';
   position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: -16%;
-  height: 26%;
+  left: 14%;
+  right: 14%;
+  bottom: -6%;
+  height: 18%;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent);
   z-index: -1;
@@ -283,7 +276,7 @@
     opacity: 0.7;
   }
   to {
-    transform: scale(1.1);
+    transform: scale(1.12);
     opacity: 1;
   }
 }
@@ -291,9 +284,66 @@
   opacity: 1;
   transform: scale(1);
 }
-.cell.is-answer .cell__ember b {
+
+.flame {
+  position: absolute;
+  inset: 0;
+}
+.flame__clip {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  top: -34%;
+  bottom: 8%;
+  overflow: hidden;
+  filter: drop-shadow(0 0 4cqw rgba(255, 110, 30, 0.7));
+}
+/* a 24-frame procedural fire loop stacked vertically, stepped on the compositor */
+.flame__strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 2400%;
+  background: var(--tex-fire) center top / 100% 100% no-repeat;
+  animation: fire 0.85s steps(24) var(--phase, 0s) infinite;
+  will-change: transform;
+}
+.flame__strip--b {
+  left: 14%;
+  width: 72%;
+  opacity: 0.75;
+  scale: -1 1;
+  animation-duration: 0.7s;
+  animation-delay: calc(var(--phase, 0s) - 0.33s);
+}
+@keyframes fire {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+.flame__coal {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 6%;
+  height: 15%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, #fff2b0 0%, #ff8a2a 35%, #a3220c 75%, #3a0d05 100%);
+  box-shadow: 0 0 6cqw rgba(255, 110, 40, 0.8);
+  animation: coal 1.3s ease-in-out infinite alternate;
+}
+@keyframes coal {
+  to {
+    filter: brightness(1.35);
+  }
+}
+.cell.is-answer .flame__coal {
   outline: 2px solid rgba(255, 255, 255, 0.85);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 /* hover affordance (fine pointers only) */
@@ -478,6 +528,7 @@
 
 /* reward cascade */
 .cell.is-pop .cell__well {
+  border-radius: 26%;
   box-shadow:
     inset 0 0 0 2px rgba(255, 230, 160, 0.95),
     inset 0 0 18px rgba(255, 190, 90, 0.9),

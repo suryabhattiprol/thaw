@@ -85,6 +85,9 @@ export class HomeScreen {
     } else if (streak > 0) {
       cta.appendChild(el(`<span class="pill">${ICON.flame}<span><b>${streak}</b> day streak</span></span>`));
     }
+    const intro = el(`<button class="pill pill--intro" aria-label="Play the intro again">${ICON.play}<span>Play intro</span></button>`);
+    intro.addEventListener('click', nav.intro);
+    cta.appendChild(intro);
 
     // daily
     const status = !g || (g.status === 'playing' && !g.attempts.length && !g.probes.length) ? 'new' : g.status;

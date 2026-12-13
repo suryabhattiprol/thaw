@@ -43,7 +43,7 @@ Accounts and leaderboards live in Supabase. The `thaw_players` and `thaw_scores`
 
 ## Tech
 
-Vite and strict TypeScript, no framework and no runtime dependencies besides self-hosted fonts (Unbounded, Manrope, JetBrains Mono). The board is a layered DOM grid. Animation uses the Web Animations API, CSS transitions with spring easings generated as `linear()` curves, and one pooled canvas for steam and sparks. Everything animates only `transform` and `opacity`, and `prefers-reduced-motion` is fully respected.
+Vite and strict TypeScript, no framework and no runtime dependencies besides self-hosted fonts (Lilita One and Nunito). Every texture is procedural: frosty cracked ice, layered ice sides, granite rock and a 24-frame looping fire are painted on canvases at startup, ice floes get seeded jagged outlines, and the background is a live WebGL night ocean that also shows through melted cells. The board is a layered DOM grid. Animation uses the Web Animations API, CSS transitions with spring easings generated as `linear()` curves, and one pooled canvas for steam and sparks. Everything animates only `transform` and `opacity`, and `prefers-reduced-motion` is fully respected.
 
 ```bash
 npm ci

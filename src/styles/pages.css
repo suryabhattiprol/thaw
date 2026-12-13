@@ -1090,3 +1090,21 @@ button.pill:active {
 .chip--combo b {
   color: #fff;
 }
+
+.hero__cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.pill--intro {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.pill--intro svg {
+  width: 13px;
+  height: 13px;
+  color: var(--frost);
+}

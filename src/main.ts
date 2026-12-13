@@ -1,12 +1,13 @@
-import '@fontsource-variable/unbounded';
-import '@fontsource-variable/manrope';
-import '@fontsource-variable/jetbrains-mono';
+import '@fontsource/lilita-one/latin-400.css';
+import '@fontsource-variable/nunito/wght.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/board.css';
 import './styles/ui.css';
 import './styles/pages.css';
 import { installSpringVars, setReducedOverride } from './fx/motion';
+import { mountOcean } from './fx/ocean';
+import { installTextures } from './fx/textures';
 import { installAudioUnlock, isMuted, setMuted, sfx } from './fx/sound';
 import { getMe, onMe } from './game/account';
 import { loadRun, newRun } from './game/progress';
@@ -35,8 +36,7 @@ registerAccountHooks(openSignup, () => !!getMe());
 
 const app = document.getElementById('app')!;
 app.className = 'app';
-app.innerHTML = `<div class="aurora" aria-hidden="true"><i></i><i></i></div>
-<div class="shell">
+app.innerHTML = `<div class="shell">
   <header class="topbar">
     <a class="wordmark" href="#/" aria-label="THAW home"><h1>TH<span class="a">A</span>W</h1></a>
     <nav class="topbar__actions">
@@ -146,8 +146,9 @@ app.querySelector('[data-act="help"]')!.addEventListener('click', () =>
   ),
 );
 
+mountOcean();
 window.addEventListener('hashchange', route);
-route();
+void installTextures().finally(route);
 
 // Midnight rollover: offer the new puzzle without yanking the board away.
 let lastDay = today();

@@ -6,6 +6,7 @@ import { share, shareText } from '../game/share';
 import { type Stats, liveStreak } from '../game/stats';
 import { loadGame, loadSettings, saveSettings } from '../game/storage';
 import { ICON } from './icons';
+import { FLAME_HTML, ROCK_INNER, iceInner } from './cell-parts';
 import { type Reward, levelFor, xpForLevel } from '../game/rewards';
 import { burst, confetti } from '../fx/celebrate';
 import { sfx } from '../fx/sound';
@@ -167,9 +168,9 @@ export function openArchive(today: number, current: number, go: (n: number) => v
 const mini = (cells: string[], cols: 2 | 3) =>
   `<div class="mini mini--${cols}">${cells.join('')}</div>`;
 const ice = (hd: number, extra = '') =>
-  `<div class="cell ${extra}" data-h="${hd}"><div class="cell__well"></div><div class="cell__ice"><div class="cell__dots">${'<i></i>'.repeat(hd)}</div></div><div class="cell__heat"></div><div class="cell__ember"><b></b></div><div class="cell__mark"></div><div class="cell__probe"></div></div>`;
+  `<div class="cell ${extra}" data-h="${hd}"><div class="cell__well"></div><div class="cell__ice">${iceInner(hd)}</div><div class="cell__heat"></div><div class="cell__ember">${FLAME_HTML}</div><div class="cell__mark"></div><div class="cell__probe"></div></div>`;
 const water = (extra = '') => ice(1, `is-water ${extra}`);
-const rock = () => `<div class="cell is-rock" data-h="0"><div class="cell__rock"></div></div>`;
+const rock = () => `<div class="cell is-rock" data-h="0"><div class="cell__rock">${ROCK_INNER}</div></div>`;
 
 export function openHelp(onWarmup: () => void, onReduced: () => void): void {
   const body = el(`<div>

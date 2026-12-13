@@ -5,6 +5,8 @@ import { Particles } from '../fx/particles';
 import { Timeline } from '../fx/timeline';
 import { sfx } from '../fx/sound';
 import { DROP_MARK, FLAKE_MARK } from './icons';
+import { FLAME_HTML, ROCK_INNER, iceInner } from './cell-parts';
+import { ICE_VARIANTS, jaggedShape } from '../fx/textures';
 
 export interface CellEls {
   root: HTMLButtonElement;
@@ -58,7 +60,10 @@ export class BoardView {
   private ro: ResizeObserver;
   onCell: ((i: number) => void) | null = null;
 
+  private shapeSeed: number;
+
   constructor(readonly board: Board) {
+    this.shapeSeed = board.hardness.reduce((a, v, k) => hash32(a ^ (v + k * 4), 0x51ce) , board.size);
     const n = board.size;
     this.stage = h('div', 'stage') as HTMLDivElement;
     this.tray = h('div', 'tray') as HTMLDivElement;
@@ -182,10 +187,16 @@ export class BoardView {
     root.dataset.h = String(hard);
     root.tabIndex = -1;
     root.setAttribute('role', 'gridcell');
+    const seed = hash32(i, this.shapeSeed);
+    root.style.setProperty('--shape', jaggedShape(seed, hard === 0 ? 0.12 : 0.08));
     const well = h('div', 'cell__well');
-    const ice = h('div', 'cell__ice');
+    const ice = h('div', 'cell__ice', hard ? iceInner(hard) : '');
+    if (hard) {
+      root.style.setProperty('--face-tex', `var(--tex-ice-${hard}-${seed % ICE_VARIANTS})`);
+      root.style.setProperty('--tex-pos', `${seed % 61}% ${(seed >>> 8) % 61}%`);
+    }
     const heat = h('div', 'cell__heat');
-    const ember = h('div', 'cell__ember', '<b></b>');
+    const ember = h('div', 'cell__ember', FLAME_HTML);
     ember.style.setProperty('--phase', `${-((hash32(i, 7) % 2400) / 1000)}s`);
     const ring = h('div', 'cell__ring');
     const mark = h('div', 'cell__mark');
@@ -193,10 +204,9 @@ export class BoardView {
     if (hard === 0) {
       root.classList.add('is-rock');
       root.dataset.chip = String(hash32(i, 3) % 4);
-      root.append(h('div', 'cell__rock'));
+      root.style.setProperty('--rock-tex', `var(--tex-rock-${seed % 2})`);
+      root.append(h('div', 'cell__rock', ROCK_INNER));
     } else {
-      const dots = h('div', 'cell__dots', '<i></i>'.repeat(hard));
-      ice.appendChild(dots);
       root.append(well, ice, heat, ember, ring, mark, probe);
     }
     this.label(root, i);
