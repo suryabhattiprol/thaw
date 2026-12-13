@@ -1,6 +1,6 @@
 import { allDistanceMaps } from '../engine/dijkstra';
 import { generateEndless } from '../engine/generate';
-import { type Board, type Hardness, maskEq, maskHas } from '../engine/grid';
+import { type Board, type Hardness, EMPTY, maskEq, maskHas } from '../engine/grid';
 import { maskFromTimes, meltTimes } from '../engine/sim';
 import { WARMUP } from '../engine/warmup';
 import { EASE_IN, EASE_OUT, anim, reducedMotion, wait } from '../fx/motion';
@@ -10,6 +10,7 @@ import { openAccount } from './account-sheets';
 import { BoardView } from './board';
 import { GameScreen } from './game-screen';
 import { ICON } from './icons';
+import { hourColor, hourInk } from './hours';
 
 const el = (html: string): HTMLElement => {
   const d = document.createElement('div');
@@ -22,6 +23,7 @@ const board5 = (rows: number[][]): Board => ({ size: 5, hardness: rows.flat() as
 type Step =
   | { kind: 'sandbox'; kicker: string; title: string; text: string; after: string; board: Board; hours: number }
   | { kind: 'match'; kicker: string; title: string; text: string; after: string; retry: string }
+  | { kind: 'clue'; kicker: string; title: string; text: string; board: Board; fire: number; hours: number }
   | { kind: 'game'; kicker: string; title: string; text: string }
   | { kind: 'finish'; kicker: string; title: string; text: string };
 
@@ -30,8 +32,8 @@ const STEPS: Step[] = [
     kind: 'sandbox',
     kicker: 'Step 1 · Heat',
     title: 'Fire melts ice',
-    text: 'Tap any block to light a fire, then watch the heat spread one block per hour.',
-    after: 'Heat ran for 2 hours, so it melted everything up to 2 blocks away. Try another spot, or go on.',
+    text: 'Tap any block to light a fire, then watch the heat spread one block per hour. Tap the fire again to pick it up.',
+    after: 'Heat ran for 2 hours, so it melted everything up to 2 blocks away. Tap the fire to pick it up and try another spot, or go on.',
     board: board5([
       [1, 1, 1, 1, 1],
       [1, 1, 1, 1, 1],
@@ -75,15 +77,30 @@ const STEPS: Step[] = [
     kind: 'match',
     kicker: 'Step 4 · Work backwards',
     title: 'Now play detective',
-    text: 'In the real game you only see the result. A hidden fire burned for 3 hours and melted the dashed area. Tap where you think it started.',
+    text: 'In the real game you only see the result. A hidden fire burned for 3 hours and melted the dashed area. Tap where you think it started. Tap your fire again to pick it up.',
     after: "That's the whole idea: you see the meltdown, you find the source.",
     retry: 'Not quite. Thick blocks hold heat back, so look for where the melt reaches furthest.',
   },
   {
+    kind: 'clue',
+    kicker: 'Step 5 · Clues',
+    title: 'Read the heat',
+    text: 'Clues tell you WHEN a water spot melted. Tap any water spot inside the dashed line. The number is the hour it melted: the smaller the number, the closer the fire. Find the 0h spot.',
+    board: board5([
+      [1, 1, 2, 1, 1],
+      [2, 1, 1, 1, 1],
+      [1, 1, 1, 1, 2],
+      [1, 2, 1, 1, 1],
+      [1, 1, 1, 2, 1],
+    ]),
+    fire: 7,
+    hours: 3,
+  },
+  {
     kind: 'game',
-    kicker: 'Step 5 · The real thing',
+    kicker: 'Step 6 · The real thing',
     title: 'Clue, then test',
-    text: 'A real puzzle. The water is what the hidden fire melted. Tap Clue, then a water spot, to see the hour it melted (0h = the fire itself). Then place your fire and press Test fires.',
+    text: 'A real puzzle. Tap Clue, then a water spot, to read its hour. Follow the numbers down to 0h, place your fire there, and press Test fires.',
   },
   {
     kind: 'finish',
@@ -198,6 +215,7 @@ export class IntroScreen {
       const chip = el(`<div class="chips lesson__chips"><span class="chip">Heat runs <b>${step.hours}h</b></span></div>`);
       body.append(chip, b.stage);
       const maps = allDistanceMaps(step.board);
+      let fire: number | null = null;
       b.onCell = async (c) => {
         if (step.board.hardness[c] === 0) {
           b.nudge(c);
@@ -205,6 +223,14 @@ export class IntroScreen {
           say('Fires cannot go on rock. Pick an ice block.');
           return;
         }
+        if (c === fire) {
+          fire = null;
+          b.setEmbers([]);
+          b.setWater(EMPTY, { stagger: (k) => Math.floor(k / 5) * 30 });
+          say('Picked up! The ice freezes back. Tap any block to light the fire somewhere else.');
+          return;
+        }
+        fire = c;
         b.setEmbers([c]);
         await b.playMelt([c], meltTimes(step.board, [c], maps), step.hours);
         say(step.after);
@@ -226,8 +252,17 @@ export class IntroScreen {
       });
       let tries = 0;
       let solved = false;
+      let fire: number | null = null;
       b.onCell = async (c) => {
         if (solved) return;
+        if (c === fire) {
+          fire = null;
+          b.setEmbers([]);
+          b.setWater(EMPTY, { stagger: (k) => Math.floor(k / 4) * 30 });
+          say('Picked up. Tap where you think the fire started.');
+          return;
+        }
+        fire = c;
         tries++;
         b.setEmbers([c]);
         const times = meltTimes(WARMUP.board, [c], maps);
@@ -242,6 +277,53 @@ export class IntroScreen {
           this.setDone(true);
         } else if (tries >= 2) {
           say(step.retry);
+        }
+      };
+      this.current = b;
+    } else if (step.kind === 'clue') {
+      this.setDone(false);
+      const b = new BoardView(step.board);
+      b.setMode('probing');
+      const maps = allDistanceMaps(step.board);
+      const times = maps[step.fire]!;
+      const target = maskFromTimes(times, step.hours);
+      b.setWater(target);
+      const scale = el(`<div class="clue-scale" aria-hidden="true"><span>closer</span></div>`);
+      for (let h = 0; h <= step.hours; h++) {
+        const t = el(`<i>${h}h</i>`);
+        t.style.setProperty('--hc', hourColor(h));
+        t.style.setProperty('--hi', hourInk(h));
+        scale.appendChild(t);
+      }
+      scale.appendChild(el(`<span>farther</span>`));
+      body.append(scale, b.stage);
+      b.drawContour(target);
+      requestAnimationFrame(() => {
+        b.drawContour(target);
+        b.showContour(true);
+      });
+      let found = false;
+      let clues = 0;
+      b.onCell = (c) => {
+        if (found) return;
+        if (!maskHas(target, c)) {
+          b.nudge(c);
+          sfx.invalid();
+          say('Clues only work on melted water. Tap a dark water spot inside the dashed line.');
+          return;
+        }
+        clues++;
+        const v = times[c]!;
+        b.setProbe(c, v, true);
+        if (v === 0) {
+          found = true;
+          b.setEmbers([c]);
+          sfx.win();
+          say(`Found it in ${clues} clue${clues === 1 ? '' : 's'}! 0h means the fire started right here. Every block of heat adds 1, so numbers always count down toward the fire.`);
+          void b.winFx([c], times, step.hours);
+          this.setDone(true);
+        } else {
+          say(`This spot melted at hour ${v}, so it is ${v} hour${v === 1 ? '' : 's'} of heat away from the fire. Try a neighbouring spot with a smaller number.`);
         }
       };
       this.current = b;

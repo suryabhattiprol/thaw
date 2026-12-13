@@ -6,6 +6,7 @@ import { Timeline } from '../fx/timeline';
 import { sfx } from '../fx/sound';
 import { DROP_MARK, FLAKE_MARK } from './icons';
 import { FLAME_HTML, ROCK_INNER, iceInner } from './cell-parts';
+import { hourColor, hourInk } from './hours';
 import { ICE_VARIANTS, jaggedShape } from '../fx/textures';
 
 export interface CellEls {
@@ -55,6 +56,8 @@ export class BoardView {
   private probes = new Map<number, number>();
   private focusIdx = 0;
   private tl: Timeline | null = null;
+  private banner!: HTMLElement;
+  private hourTags: HTMLElement[] = [];
   private times: ArrayLike<number> | null = null;
   private skipTaps = 0;
   private ro: ResizeObserver;
@@ -98,7 +101,9 @@ export class BoardView {
     const canvas = document.createElement('canvas');
     canvas.className = 'particles';
     this.skipHint = h('div', 'skip-hint', 'Tap to speed up');
-    this.tray.append(this.el, canvas, this.skipHint);
+    this.banner = h('div', 'hour-banner');
+    this.banner.setAttribute('aria-hidden', 'true');
+    this.tray.append(this.el, canvas, this.skipHint, this.banner);
     this.particles = new Particles(canvas);
 
     this.el.addEventListener('click', (e) => {
@@ -311,6 +316,8 @@ export class BoardView {
     const c = this.cells[i]!;
     this.probes.set(i, value);
     c.probe.textContent = `${value}h`;
+    c.probe.style.setProperty('--hc', hourColor(value));
+    c.probe.style.setProperty('--hi', hourInk(value));
     c.root.classList.add('is-probed');
     if (animate) {
       const p = this.center(i);
@@ -459,7 +466,8 @@ export class BoardView {
     });
 
     const T0 = frozen.length ? 520 : 140;
-    const step = reduced ? 250 : Math.max(170, Math.min(320, Math.round(1800 / (hours + 1))));
+    // slow, readable hours: roughly 0.7s each, and never rushed below half a second
+    const step = reduced ? 320 : Math.max(520, Math.min(760, Math.round(3800 / (hours + 1))));
 
     // 2. ignite
     tl.at(T0, () => {
@@ -487,6 +495,7 @@ export class BoardView {
     for (let hr = 0; hr <= hours; hr++)
       tl.at(T0 + hr * step, () => {
         hooks.onHour?.(hr);
+        this.showBanner(hr, hours);
         if (hr > 0) sfx.hour(hr);
       });
 
@@ -509,14 +518,62 @@ export class BoardView {
     clearTimeout(hintTimer);
     this.skipHint.classList.remove('is-on');
     this.tl = null;
+    this.hideBanner();
+    this.clearHourTags();
     this.water = maskFromCells(melting);
     this.relabel();
     if (this.skipTaps < 2) await wait(reduced ? 60 : 240);
   }
 
+  private showBanner(hr: number, hours: number): void {
+    const b = this.banner;
+    const col = hourColor(hr);
+    b.style.setProperty('--hc', col);
+    b.style.setProperty('--hi', hourInk(hr));
+    b.innerHTML = hr === 0 ? '<b>Fires lit</b><span>hour 0</span>' : `<b>Hour ${hr}</b><span>of ${hours}</span>`;
+    b.classList.add('is-on');
+    if (!reducedMotion())
+      b.animate([{ transform: 'translate(-50%, -50%) scale(.7)' }, { transform: 'translate(-50%, -50%) scale(1.12)', offset: 0.5 }, { transform: 'translate(-50%, -50%) scale(1)' }], {
+        duration: 360,
+        easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.3)',
+      });
+  }
+
+  private hideBanner(): void {
+    this.banner.classList.remove('is-on');
+  }
+
+  private addHourTag(i: number, hr: number): void {
+    const p = this.center(i);
+    const t = document.createElement('div');
+    t.className = 'hour-tag';
+    t.textContent = `${hr}h`;
+    t.style.left = `${p.x}px`;
+    t.style.top = `${p.y}px`;
+    t.style.setProperty('--hc', hourColor(hr));
+    t.style.setProperty('--hi', hourInk(hr));
+    this.tray.appendChild(t);
+    this.hourTags.push(t);
+    if (!reducedMotion())
+      t.animate([{ transform: 'translate(-50%, -50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1.2)', opacity: 1, offset: 0.6 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 }], {
+        duration: 320,
+        easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.3)',
+      });
+  }
+
+  private clearHourTags(): void {
+    const tags = this.hourTags;
+    this.hourTags = [];
+    for (const t of tags) {
+      const a = t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, delay: 500, fill: 'forwards' });
+      a.onfinish = () => t.remove();
+    }
+  }
+
   private meltCell(i: number, reduced: boolean, steam: number): void {
     const c = this.cells[i]!;
     this.animIce(i, true);
+    this.addHourTag(i, this.times?.[i] ?? 0);
     if (reduced) return;
     sfx.drip(this.times?.[i] ?? 0, this.colFrac(i));
     anim(c.heat, [{ opacity: 0 }, { opacity: 0.75, offset: 0.35 }, { opacity: 0 }], { duration: 300, easing: 'ease-out' });

@@ -1108,3 +1108,20 @@ button.pill:active {
   height: 13px;
   color: var(--frost);
 }
+
+.clue-scale {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: #b9d6ea;
+}
+.clue-scale i {
+  font-style: normal;
+  font: 700 0.8rem var(--font-display);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--hc);
+  color: var(--hi);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}

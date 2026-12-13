@@ -1,7 +1,7 @@
 import { msUntilLocalMidnight } from '../engine/date';
 import type { Puzzle } from '../engine/generate';
 import { meltMask, meltTimes } from '../engine/sim';
-import { EASE_OUT, anim, wait } from '../fx/motion';
+import { anim, wait } from '../fx/motion';
 import {
   type GameState,
   MAX_ATTEMPTS,
@@ -16,6 +16,7 @@ import { sfx } from '../fx/sound';
 import { burst, confetti, flash } from '../fx/celebrate';
 import { CELL_POINTS, type Reward, applyLoss, applyWin, getProgress } from '../game/rewards';
 import { BoardView } from './board';
+import { hourColor } from './hours';
 import { ICON, PIP_DEFS, PIP_SVG } from './icons';
 import { DIFF_COLOR, fmtCountdown } from './sheets';
 import { toast } from './toast';
@@ -187,7 +188,7 @@ export class GameScreen {
     this.board.setAnswer(p.embers);
     this.board.setMarks(null);
     if (this.s.status === 'won') this.board.showContour(true, true);
-    else this.board.tray.classList.add('is-frozen');
+    else this.board.tray.classList.add('is-frozen', 'is-failed');
     this.setView('done');
     this.startCountdown();
   }
@@ -214,7 +215,7 @@ export class GameScreen {
       text = `<b>${this.lastOff} block${this.lastOff === 1 ? '' : 's'} wrong.</b> Red ring: should have melted. Blue ring: should have stayed frozen. Move your fires and test again (${left} test${left === 1 ? '' : 's'} left).`;
     } else if (v === 'done') {
       tone = this.s.status === 'won' ? 'good' : 'warn';
-      text = this.s.status === 'won' ? '<b>Solved!</b> Your fires melt exactly the dashed area.' : '<b>Out of tests.</b> The real fires are shown on the board.';
+      text = this.s.status === 'won' ? '<b>Solved!</b> Your fires melt exactly the dashed area.' : '<b>You failed this one.</b> You used all 4 tests. The real fires are now shown on the board.';
     } else if (this.probeMode) {
       tone = 'clue';
       text = '<b>Clue:</b> tap any melted water spot to see the hour it melted. <b>0h</b> means a fire started right there. Costs 1 point.';
@@ -413,47 +414,39 @@ export class GameScreen {
     const off = r.marks.size;
     this.lastOff = off;
     this.syncMission();
-    this.say(`${off} cells off. ${left} melts left.`);
+    this.say(`${off} blocks wrong. ${left} tests left.`);
     if (this.s.status === 'lost') {
-      toast(`${off} cell${off === 1 ? '' : 's'} off. Out of melts.`);
       const lostCombo = applyLoss();
-      await wait(900);
+      await wait(500);
+      sfx.lose();
+      flash('rgba(255, 70, 90, 0.45)');
+      this.board.tray.classList.add('is-failed');
+      await burst('FAILED', 'red', { sub: 'out of tests', hold: 1100 });
       if (lostCombo >= 2) {
         sfx.comboBreak();
         await burst('STREAK LOST', 'red', { sub: `${lostCombo} in a row`, small: true, hold: 700 });
       }
-      sfx.lose();
       await this.board.lossFx(this.p.embers, this.p.target, this.p.times);
       this.setView('done');
       this.startCountdown();
       this.mode.onFinish(this.s, null);
     } else {
-      toast(`${off} cell${off === 1 ? '' : 's'} off · ${left} melt${left === 1 ? '' : 's'} left`);
       if (off <= 2) {
         sfx.close();
-        void burst('SO CLOSE!', 'ice', { sub: `just ${off} cell${off === 1 ? '' : 's'} off`, small: true, hold: 550 });
+        void burst('SO CLOSE!', 'ice', { sub: `${off} block${off === 1 ? '' : 's'} wrong · ${left} test${left === 1 ? '' : 's'} left`, small: true, hold: 750 });
+      } else {
+        flash('rgba(255, 70, 90, 0.28)');
+        void burst('MISS!', 'red', { sub: `${off} blocks wrong · ${left} test${left === 1 ? '' : 's'} left`, small: true, hold: 750 });
       }
     }
   }
 
   private rollHour(h: number): void {
     const el = this.hourEl;
-    const prev = el.firstElementChild as HTMLElement | null;
-    const next = document.createElement('span');
-    next.textContent = String(h);
-    if (!prev || h === 0) {
-      el.replaceChildren(next);
-      return;
-    }
-    el.appendChild(next);
-    const a = anim(el, [{ transform: 'translateY(0)' }, { transform: 'translateY(-1.2em)' }], { duration: 180, easing: EASE_OUT });
-    if (!a) {
-      el.replaceChildren(next);
-      return;
-    }
-    el.style.display = 'inline-flex';
-    el.style.flexDirection = 'column';
-    void a.finished.then(() => el.replaceChildren(next)).catch(() => el.replaceChildren(next));
+    el.style.display = '';
+    el.style.flexDirection = '';
+    el.textContent = String(h);
+    el.style.color = hourColor(h);
   }
 
   private backToSculpture(): void {

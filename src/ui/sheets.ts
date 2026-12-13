@@ -62,8 +62,8 @@ export function openResult(
   const won = s.status === 'won';
   const isDaily = s.number === today;
   const body = el(`<div class="result ${won ? 'is-won' : 'is-lost'}">
-    <div class="result__badge">${won ? ICON.fire : ICON.snowFill}</div>
-    <h3>${won ? 'Thawed!' : 'Frozen'}</h3>
+    <div class="result__badge">${won ? ICON.fire : ICON.close}</div>
+    <h3>${won ? 'Thawed!' : 'Failed'}</h3>
     <p class="result__sub"></p>
     <div class="scorecard">
       <div class="scorecard__big">${score(s)}</div>
@@ -81,7 +81,7 @@ export function openResult(
   const { weekday } = dayForNumber(s.number);
   body.querySelector('.result__sub')!.textContent = won
     ? `Puzzle #${s.number} · ${WEEKDAYS[weekday]}, ${label}. You found every fire.`
-    : `Puzzle #${s.number} · ${WEEKDAYS[weekday]}, ${label}. The answer is on the board.`;
+    : `You ran out of tests on puzzle #${s.number}. The hidden fires are shown on the board.`;
   if (opts.reward) body.querySelector('.scorecard')!.after(rewardPanel(opts.reward));
   if (isDaily) body.insertBefore(statsRow(st, today), body.querySelector('.sheet-actions'));
   const cd = body.querySelector<HTMLElement>('.countdown b')!;
@@ -238,7 +238,7 @@ function addSignupNudge(body: HTMLElement, close: () => Promise<void>): void {
 }
 
 function badge(won: boolean): string {
-  return `<div class="result__badge">${won ? ICON.fire : ICON.snowFill}</div>`;
+  return `<div class="result__badge">${won ? ICON.fire : ICON.close}</div>`;
 }
 
 function popIn(body: HTMLElement): void {
@@ -275,7 +275,7 @@ export function openLevelResult(
   const won = s.status === 'won';
   const body = el(`<div class="result ${won ? 'is-won' : 'is-lost'}">
     ${badge(won)}
-    <h3>${won ? `Level ${level} cleared` : 'Frozen'}</h3>
+    <h3>${won ? `Level ${level} cleared` : `Level ${level} failed`}</h3>
     ${won ? `<div class="stars">${starsHtml(stars)}</div>` : ''}
     <p class="result__sub"></p>
     <div class="sheet-actions">
@@ -289,7 +289,7 @@ export function openLevelResult(
   </div>`);
   body.querySelector('.result__sub')!.textContent = won
     ? `Score ${score(s)} (${s.probes.length} clue${s.probes.length === 1 ? '' : 's'}, ${s.attempts.length} test${s.attempts.length === 1 ? '' : 's'}). ${stars < 3 ? 'Solve it on the first test with at most one clue for 3 stars.' : 'Perfect thaw.'}`
-    : 'The answer is on the board. Give it another go.';
+    : 'You used all 4 tests. The hidden fires are shown on the board. Try again.';
   if (reward) body.querySelector('.result__sub')!.after(rewardPanel(reward));
   const sheet = openSheet('', body, { label: won ? 'Level cleared' : 'Level failed' });
   const wire = (a: string, fn: (() => void) | null) =>
@@ -315,7 +315,7 @@ export function openEndlessResult(
   const won = s.status === 'won';
   const body = el(`<div class="result ${won ? 'is-won' : 'is-lost'}">
     ${badge(won)}
-    <h3>${won ? 'Thawed!' : 'Run over'}</h3>
+    <h3>${won ? 'Thawed!' : 'Run failed'}</h3>
     <p class="result__sub"></p>
     <div class="scorecard">
       <div class="scorecard__big">${run.solved}</div>

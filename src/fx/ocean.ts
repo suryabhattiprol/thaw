@@ -51,10 +51,10 @@ void main(){
   vec3 deep = vec3(0.03, 0.16, 0.27);
   vec3 midc = vec3(0.07, 0.38, 0.52);
   vec3 col = mix(deep, midc, smoothstep(0.2, 0.75, h));
-  col *= 0.72 + 0.45 * diff;
+  col *= 0.8 + 0.3 * diff;
   col += vec3(0.35, 0.75, 0.9) * fres * 0.4;
-  col += vec3(0.75, 0.95, 1.0) * spec * 0.3;
-  col += vec3(0.85, 0.95, 1.0) * smoothstep(0.86, 1.0, h) * 0.12;
+  col += vec3(0.75, 0.95, 1.0) * spec * 0.18;
+  col += vec3(0.85, 0.95, 1.0) * smoothstep(0.86, 1.0, h) * 0.06;
   float sy = gl_FragCoord.y / uRes.y;
   col += vec3(0.12, 0.3, 0.42) * smoothstep(0.35, 1.0, sy) * 0.55;
   col *= 0.8 + 0.3 * sy;
@@ -116,14 +116,14 @@ export function mountOcean(): void {
     if (reducedMotion()) draw(performance.now());
   });
 
-  const t0 = performance.now() - 40_000;
+  const t0 = performance.now() - 120_000;
   let last = 0;
   const draw = (now: number) => {
-    gl.uniform1f(uTime, (now - t0) / 1000);
+    gl.uniform1f(uTime, ((now - t0) / 1000) * 0.32); // slow, calm swell
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   const loop = (now: number) => {
-    if (!document.hidden && !reducedMotion() && now - last > 24) {
+    if (!document.hidden && !reducedMotion() && now - last > 33) {
       last = now;
       draw(now);
     }

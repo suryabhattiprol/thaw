@@ -550,3 +550,63 @@
     0 2px 0 #b3431b;
   white-space: nowrap;
 }
+
+/* hour banner and per-block hour tags during a melt */
+.hour-banner {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 12;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--hc, #ffc23d);
+  color: var(--hi, #2a1204);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 26px color-mix(in srgb, var(--hc, #ffc23d) 70%, transparent);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms, background 300ms;
+  white-space: nowrap;
+}
+.hour-banner.is-on {
+  opacity: 1;
+}
+.hour-banner b {
+  font: 700 1.35rem/1 var(--font-display);
+}
+.hour-banner span {
+  font: 600 0.85rem/1 var(--font-ui);
+  opacity: 0.8;
+}
+.hour-tag {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+  min-width: 30px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--hc);
+  color: var(--hi);
+  font: 700 clamp(0.7rem, 2.6vw, 0.85rem) / 1 var(--font-display);
+  text-align: center;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 12px color-mix(in srgb, var(--hc) 60%, transparent);
+  transform: translate(-50%, -50%);
+}
+.cell__probe {
+  background: var(--hc, rgba(16, 26, 46, 0.92)) !important;
+  color: var(--hi, #ffe2bf) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 12px color-mix(in srgb, var(--hc, #ffb86b) 60%, transparent) !important;
+}
+
+.tray.is-failed {
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 90, 110, 0.85),
+    inset 0 0 30px rgba(120, 0, 20, 0.45),
+    0 10px 0 rgba(40, 6, 12, 0.85),
+    0 0 40px rgba(255, 60, 80, 0.35);
+  transition: box-shadow 400ms;
+}

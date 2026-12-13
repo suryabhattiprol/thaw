@@ -613,7 +613,18 @@
   height: 40px;
   color: #3a1206;
 }
+.result.is-lost h3 {
+  color: #ff6b7a;
+}
 .result.is-lost .result__badge {
+  background: radial-gradient(circle at 40% 35%, #ffd0d6, #ff4d5e 55%, #a3122a) !important;
+  box-shadow: 0 0 40px 6px rgba(255, 77, 94, 0.45), inset 0 -4px 10px rgba(90, 0, 20, 0.4) !important;
+}
+.result.is-lost .result__badge svg {
+  color: #fff !important;
+  stroke-width: 3;
+}
+.result.is-lost .result__badge-old {
   background: radial-gradient(circle at 40% 35%, #f0fbff, var(--ice-2) 55%, var(--ice-3-deep));
   box-shadow: 0 0 40px 6px rgba(124, 243, 255, 0.3), inset 0 -4px 10px rgba(10, 40, 90, 0.4);
 }
