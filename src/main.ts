@@ -1,5 +1,4 @@
-import '@fontsource/lilita-one/latin-400.css';
-import '@fontsource-variable/nunito/wght.css';
+import '@fontsource-variable/fredoka/wght.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/board.css';

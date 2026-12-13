@@ -29,9 +29,9 @@
   --success: #7cffb2;
   --probe: #ffb86b;
 
-  --font-display: 'Lilita One', 'Nunito Variable', system-ui, sans-serif;
-  --font-ui: 'Nunito Variable', 'Nunito', system-ui, -apple-system, sans-serif;
-  --font-mono: 'Nunito Variable', 'Nunito', system-ui, sans-serif;
+  --font-display: 'Fredoka Variable', 'Fredoka', system-ui, sans-serif;
+  --font-ui: 'Fredoka Variable', 'Fredoka', system-ui, sans-serif;
+  --font-mono: 'Fredoka Variable', 'Fredoka', system-ui, sans-serif;
 
   --s1: 4px;
   --s2: 8px;
@@ -51,7 +51,7 @@
 
   --page-pad: 10px;
   --tray-pad: 8px;
-  --board: max(272px, min(calc(100vw - 2 * var(--page-pad) - 2 * var(--tray-pad) - 2px), 504px, calc(100dvh - 318px)));
+  --board: max(272px, min(calc(100vw - 2 * var(--page-pad) - 2 * var(--tray-pad) - 2px), 504px, calc(100dvh - 410px)));
 
   --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }

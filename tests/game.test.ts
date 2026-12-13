@@ -63,12 +63,12 @@ describe('share text', () => {
   it('formats a win without spoilers', () => {
     const s: GameState = { number: 16, placed: [3, 40], probes: [12, 33], attempts: [{ embers: [1, 2], off: 4 }, { embers: [3, 40], off: 0 }], status: 'won', startedAt: 0 };
     const t = shareText(s);
-    expect(t).toBe('THAW #16 🔥\n🧊💧  2 melts  🌡️ 2 probes\nScore 4\nsuryabhattiprol.github.io/thaw');
+    expect(t).toBe('THAW #16 🔥\n🧊💧  2 tests  🌡️ 2 clues\nScore 4\nsuryabhattiprol.github.io/thaw');
     expect(t).not.toMatch(/40|33|12/);
   });
   it('formats a loss', () => {
     const s: GameState = { number: 9, placed: [], probes: [], attempts: Array.from({ length: 4 }, () => ({ embers: [1, 2], off: 3 })), status: 'lost', startedAt: 0 };
-    expect(shareText(s)).toBe('THAW #9 🧊\n🧊🧊🧊🧊  4 melts  🌡️ 0 probes\nScore 4 (frozen after 4)\nsuryabhattiprol.github.io/thaw');
+    expect(shareText(s)).toBe('THAW #9 🧊\n🧊🧊🧊🧊  4 tests  🌡️ 0 clues\nScore 4 (frozen after 4)\nsuryabhattiprol.github.io/thaw');
   });
 });
 

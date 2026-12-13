@@ -10,11 +10,12 @@ Built for [Meltdown Hacks](https://meltdown-hacks.devpost.com/).
 
 - The board shows what is left after the heat ran for a few hours: ice, melted water and rocks.
 - Heat spreads one cell at a time. Thin ice (1 dot) takes 1 hour to melt, thick ice (3 dots) takes 3. Rocks block heat completely.
-- Place the day's embers (2 or 3) where you think they started, then press **Melt** to replay the heat from your guess.
-- After each melt, red cells should have melted and cyan cells should have stayed ice. You get 4 melts.
-- Stuck? **Probe** a melted cell to read the exact hour it melted. Each probe costs a point.
+- **The goal:** hidden fires burned for a few hours and melted the water inside the dashed outline. Find where each fire started.
+- Place your fires (1 to 3) where you think they started, then press **Test fires** to replay the heat from your spots.
+- After each test, red rings should have melted and blue rings should have stayed frozen. You get 4 tests.
+- Stuck? Use a **Clue** on a water spot to read the exact hour it melted (0h means a fire started there). Each clue costs a point.
 
-**Score = probes + melts.** Lower is better.
+**Score = clues + tests.** Lower is better.
 
 ## Modes
 
@@ -43,7 +44,7 @@ Accounts and leaderboards live in Supabase. The `thaw_players` and `thaw_scores`
 
 ## Tech
 
-Vite and strict TypeScript, no framework and no runtime dependencies besides self-hosted fonts (Lilita One and Nunito). Every texture is procedural: frosty cracked ice, layered ice sides, granite rock and a 24-frame looping fire are painted on canvases at startup, ice floes get seeded jagged outlines, and the background is a live WebGL night ocean that also shows through melted cells. The board is a layered DOM grid. Animation uses the Web Animations API, CSS transitions with spring easings generated as `linear()` curves, and one pooled canvas for steam and sparks. Everything animates only `transform` and `opacity`, and `prefers-reduced-motion` is fully respected.
+Vite and strict TypeScript, no framework and no runtime dependencies besides self-hosted fonts (Fredoka). Every texture is procedural: frosty cracked ice, layered ice sides, granite rock and a 24-frame looping fire are painted on canvases at startup, ice floes get seeded jagged outlines, and the background is a live WebGL night ocean that also shows through melted cells. The board is a layered DOM grid. Animation uses the Web Animations API, CSS transitions with spring easings generated as `linear()` curves, and one pooled canvas for steam and sparks. Everything animates only `transform` and `opacity`, and `prefers-reduced-motion` is fully respected.
 
 ```bash
 npm ci

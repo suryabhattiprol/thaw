@@ -964,3 +964,111 @@
     height: 18px;
   }
 }
+
+/* ---------- mission bar and legend ---------- */
+.mission {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(20, 60, 96, 0.82), rgba(12, 38, 66, 0.82));
+  box-shadow: inset 0 0 0 1px rgba(150, 230, 255, 0.22), 0 3px 0 rgba(4, 16, 34, 0.6);
+  transition: background 300ms, box-shadow 300ms;
+}
+.mission__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: rgba(124, 243, 255, 0.16);
+  color: var(--frost);
+}
+.mission__icon svg {
+  width: 17px;
+  height: 17px;
+}
+.mission__text {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  color: #dff4ff;
+}
+.mission__text b {
+  color: #fff;
+}
+.mission[data-tone='warn'] {
+  background: linear-gradient(180deg, rgba(96, 40, 40, 0.82), rgba(66, 24, 28, 0.82));
+  box-shadow: inset 0 0 0 1px rgba(255, 140, 140, 0.3), 0 3px 0 rgba(30, 8, 10, 0.6);
+}
+.mission[data-tone='warn'] .mission__icon {
+  background: rgba(255, 107, 107, 0.18);
+  color: var(--miss-melt);
+}
+.mission[data-tone='good'] {
+  background: linear-gradient(180deg, rgba(28, 90, 60, 0.85), rgba(16, 60, 40, 0.85));
+  box-shadow: inset 0 0 0 1px rgba(124, 255, 178, 0.35), 0 3px 0 rgba(6, 28, 18, 0.6);
+}
+.mission[data-tone='good'] .mission__icon {
+  background: rgba(124, 255, 178, 0.18);
+  color: var(--success);
+}
+.mission[data-tone='clue'] {
+  background: linear-gradient(180deg, rgba(100, 62, 24, 0.85), rgba(70, 40, 14, 0.85));
+  box-shadow: inset 0 0 0 1px rgba(255, 184, 107, 0.4), 0 3px 0 rgba(30, 16, 6, 0.6);
+}
+.mission[data-tone='clue'] .mission__icon {
+  background: rgba(255, 184, 107, 0.2);
+  color: var(--probe);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin-top: -2px;
+  font-size: 0.76rem;
+  color: #b9d6ea;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lg {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  width: 16px;
+  height: 16px;
+  padding-bottom: 3px;
+  border-radius: 4px;
+}
+.lg--ice {
+  background: linear-gradient(180deg, #e8f7ff, #8cc8ea);
+  box-shadow: 0 2px 0 #3d7fb0;
+}
+.lg--ice b {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #10345a;
+}
+.lg--water {
+  background: linear-gradient(180deg, #1f6c9e, #0b3a5e);
+  box-shadow: inset 0 0 0 1px rgba(150, 230, 255, 0.3);
+}
+.lg--rock {
+  background: linear-gradient(180deg, #5a6272, #2d323d);
+  box-shadow: 0 2px 0 #141820;
+}
+.lg--fire {
+  border-radius: 50% 0 50% 50%;
+  transform: rotate(-45deg) scale(0.8);
+  background: radial-gradient(circle at 60% 40%, #fff2b0, #ff8a2a 45%, #d33a12);
+  box-shadow: 0 0 8px rgba(255, 110, 40, 0.7);
+}

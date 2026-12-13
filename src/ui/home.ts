@@ -114,7 +114,7 @@ export class HomeScreen {
       tick();
       this.timers.push(window.setInterval(tick, 1000));
     } else {
-      txt.textContent = `${p.k} hidden embers, heat ran ${p.hours} hours. Same sculpture for everyone today.`;
+      txt.textContent = `Find the ${p.k} hidden fires that burned for ${p.hours} hours. Same puzzle for everyone today.`;
       play.innerHTML = `${ICON.play}<span>${status === 'playing' ? 'Continue' : 'Play today'}</span>`;
     }
     play.addEventListener('click', () => nav.daily());
@@ -127,7 +127,7 @@ export class HomeScreen {
       <div class="card__kicker">${ICON.grid}<span>Levels</span></div>
       <h3>${clearedCount(lv)} <small>of ${LEVEL_COUNT} cleared</small></h3>
       <div class="meter" role="img" aria-label="${stars} of 150 stars"><i style="--p:${(stars / 150).toFixed(3)}"></i></div>
-      <p class="card__text"><span class="star is-on">${ICON.star}</span> ${stars} / 150 stars. Starts with one ember on a small board.</p>
+      <p class="card__text"><span class="star is-on">${ICON.star}</span> ${stars} / 150 stars. Starts with one fire on a small board.</p>
       <div class="card__actions"><button class="btn" data-act="go">${allClear ? 'Replay levels' : `Continue · Level ${nextLevel}`}</button></div>
     </article>`);
     levels.querySelector('[data-act="go"]')!.addEventListener('click', () => (allClear ? nav.levels() : nav.level(nextLevel)));

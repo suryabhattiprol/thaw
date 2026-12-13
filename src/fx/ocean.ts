@@ -48,18 +48,18 @@ void main(){
   float diff = clamp(dot(n, L), 0.0, 1.0);
   float spec = pow(clamp(dot(reflect(-L, n), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 22.0);
   float fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.0);
-  vec3 deep = vec3(0.006, 0.04, 0.085);
-  vec3 midc = vec3(0.02, 0.17, 0.28);
+  vec3 deep = vec3(0.03, 0.16, 0.27);
+  vec3 midc = vec3(0.07, 0.38, 0.52);
   vec3 col = mix(deep, midc, smoothstep(0.2, 0.75, h));
-  col *= 0.65 + 0.5 * diff;
-  col += vec3(0.25, 0.65, 0.85) * fres * 0.35;
+  col *= 0.72 + 0.45 * diff;
+  col += vec3(0.35, 0.75, 0.9) * fres * 0.4;
   col += vec3(0.75, 0.95, 1.0) * spec * 0.3;
   col += vec3(0.85, 0.95, 1.0) * smoothstep(0.86, 1.0, h) * 0.12;
   float sy = gl_FragCoord.y / uRes.y;
-  col += vec3(0.04, 0.12, 0.2) * smoothstep(0.4, 1.0, sy) * 0.6;
-  col *= 0.72 + 0.38 * sy;
+  col += vec3(0.12, 0.3, 0.42) * smoothstep(0.35, 1.0, sy) * 0.55;
+  col *= 0.8 + 0.3 * sy;
   vec2 v = gl_FragCoord.xy / uRes - 0.5;
-  col *= 1.0 - dot(v, v) * 0.75;
+  col *= 1.0 - dot(v, v) * 0.45;
   gl_FragColor = vec4(col, 1.0);
 }`;
 

@@ -17,7 +17,7 @@ describe('rewards', () => {
   it('awards flawless bonuses for a first-melt, no-probe, quick solve', () => {
     const r = scoreSolve(game(1, 0, 0), p, 10_000);
     expect(r.headline).toBe('FLAWLESS!');
-    expect(r.bonuses.map((b) => b.label)).toEqual(['Perfect melt', 'No probes', 'Quick thaw']);
+    expect(r.bonuses.map((b) => b.label)).toEqual(['First try', 'No clues', 'Quick thaw']);
   });
   it('calls a fourth-melt win clutch and skips the quick bonus when slow', () => {
     const r = scoreSolve(game(4, 2, 0), p, 120_000);

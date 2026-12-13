@@ -66,6 +66,8 @@ export class GameScreen {
   private btnClear!: HTMLButtonElement;
   private btnMain!: HTMLButtonElement;
   private live!: HTMLElement;
+  private mission!: HTMLElement;
+  private lastOff = 0;
   private countdownChip: HTMLElement | null = null;
   private timers: number[] = [];
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
@@ -98,6 +100,7 @@ export class GameScreen {
         <span class="chip">Heat ran <b>${this.p.hours}h</b></span>
       </div>
     </div>`);
+    this.mission = html(`<div class="mission" aria-live="polite"><span class="mission__icon">${ICON.search}</span><p class="mission__text"></p></div>`);
     meta.querySelector('.meta__num')!.textContent = this.mode.title;
     meta.querySelector('.meta__date')!.textContent = this.mode.subtitle;
     meta.querySelector<HTMLElement>('.dot')!.style.setProperty('--diff', DIFF_COLOR[this.p.label]!);
@@ -110,12 +113,12 @@ export class GameScreen {
     }
 
     this.hud = html(`<div class="hud" aria-label="Status">
-      <div class="hud__group"><span class="hud__label">Embers</span><span class="ember-chips" style="display:flex;gap:6px"></span></div>
+      <div class="hud__group"><span class="hud__label">Fires</span><span class="ember-chips" style="display:flex;gap:6px"></span></div>
       <div class="hud__center">
         <div class="pips" aria-label="Melts left"></div>
         <div class="hour"><span class="hud__label">Hour</span><span class="hour__digits"><span class="roll"><span>0</span></span></span><span class="hud__label">of ${this.p.hours}</span></div>
       </div>
-      <div class="hud__group"><span class="probe-count" aria-label="Probes used">${ICON.thermo}<span>0</span></span></div>
+      <div class="hud__group"><span class="probe-count" aria-label="Clues used">${ICON.thermo}<span>0</span></span></div>
     </div>`);
     const chipWrap = this.hud.querySelector('.ember-chips')!;
     for (let i = 0; i < this.p.k; i++) {
@@ -134,9 +137,9 @@ export class GameScreen {
     this.hourEl = this.hud.querySelector('.roll')!;
 
     const controls = html(`<div class="controls">
-      <button class="btn" data-act="probe" aria-pressed="false" title="Probe (P)">${ICON.thermo}<span>Probe</span></button>
-      <button class="btn" data-act="clear" title="Pick up all embers">${ICON.undo}<span>Clear</span></button>
-      <button class="btn btn-primary" data-act="main" title="Melt (M)"></button>
+      <button class="btn" data-act="probe" aria-pressed="false" title="Clue (P)">${ICON.thermo}<span>Clue</span></button>
+      <button class="btn" data-act="clear" title="Pick up all fires">${ICON.undo}<span>Clear</span></button>
+      <button class="btn btn-primary" data-act="main" title="Test fires (M)"></button>
     </div>`);
     this.btnProbe = controls.querySelector('[data-act="probe"]')!;
     this.btnClear = controls.querySelector('[data-act="clear"]')!;
@@ -146,7 +149,13 @@ export class GameScreen {
     this.btnMain.addEventListener('click', () => this.main());
 
     this.live = html(`<div class="sr-only" aria-live="polite"></div>`);
-    root.append(meta, this.hud, this.board.stage, controls, this.live);
+    const legend = html(`<div class="legend" aria-hidden="true">
+      <span><i class="lg lg--ice"><b></b><b></b></i>dots = hours to melt</span>
+      <span><i class="lg lg--water"></i>melted</span>
+      <span><i class="lg lg--rock"></i>blocks heat</span>
+      <span><i class="lg lg--fire"></i>your fire</span>
+    </div>`);
+    root.append(meta, this.mission, this.hud, this.board.stage, legend, controls, this.live);
     return root;
   }
 
@@ -162,6 +171,7 @@ export class GameScreen {
       this.board.setEmbers(this.s.placed, false);
       const last = this.s.attempts[this.s.attempts.length - 1];
       if (last) this.board.setMarks(diffMarks(p, meltMask(p.board, last.embers, p.hours)));
+      this.board.showContour(true);
       this.setView('placing');
     } else {
       this.showFinal(false);
@@ -190,25 +200,61 @@ export class GameScreen {
     this.syncControls();
   }
 
+  private syncMission(): void {
+    const v = this.view;
+    const k = this.p.k;
+    const need = k - this.s.placed.length;
+    const fires = (n: number) => `${n} fire${n === 1 ? '' : 's'}`;
+    const left = 4 - this.s.attempts.length;
+    let text: string;
+    let tone = 'info';
+    if (v === 'sim') text = `Burning your ${fires(k)} for ${this.p.hours} hours...`;
+    else if (v === 'review') {
+      tone = 'warn';
+      text = `<b>${this.lastOff} block${this.lastOff === 1 ? '' : 's'} wrong.</b> Red ring: should have melted. Blue ring: should have stayed frozen. Move your fires and test again (${left} test${left === 1 ? '' : 's'} left).`;
+    } else if (v === 'done') {
+      tone = this.s.status === 'won' ? 'good' : 'warn';
+      text = this.s.status === 'won' ? '<b>Solved!</b> Your fires melt exactly the dashed area.' : '<b>Out of tests.</b> The real fires are shown on the board.';
+    } else if (this.probeMode) {
+      tone = 'clue';
+      text = '<b>Clue:</b> tap any melted water spot to see the hour it melted. <b>0h</b> means a fire started right there. Costs 1 point.';
+    } else if (this.s.attempts.length && need === 0) {
+      text = `Marks show your last test. Adjust your fires, then press <b>Test fires</b> (${left} left).`;
+    } else if (need === k) {
+      text = `<b>Find the hidden ${fires(k)}.</b> They burned for <b>${this.p.hours} hours</b> and melted the water inside the dashed line. Tap where you think each fire started.`;
+    } else if (need > 0) {
+      text = `${need} more to place. Heat spreads 1 block per hour, and each dot on a block adds an hour.`;
+    } else {
+      text = `Ready. Press <b>Test fires</b> to burn ${this.p.hours} hours from your spots. Match the dashed area exactly to win.`;
+    }
+    this.mission.dataset.tone = tone;
+    const p = this.mission.querySelector('.mission__text')!;
+    if (p.innerHTML !== text) {
+      p.innerHTML = text;
+      p.animate?.([{ opacity: 0.2, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    }
+  }
+
   private syncControls(): void {
+    this.syncMission();
     const v = this.view;
     const need = this.p.k - this.s.placed.length;
     const main = this.btnMain;
     main.classList.remove('btn-cool');
     this.btnProbe.classList.toggle('is-active', this.probeMode);
     this.btnProbe.setAttribute('aria-pressed', String(this.probeMode));
-    this.btnProbe.disabled = v !== 'placing';
+    this.btnProbe.disabled = v !== 'placing' && v !== 'review';
     this.btnClear.disabled = v !== 'placing' || this.s.placed.length === 0;
     if (v === 'placing') {
       main.disabled = need > 0;
-      main.innerHTML = need > 0 ? `<span>Place ${need} more ember${need === 1 ? '' : 's'}</span>` : `${ICON.flame}<span>Melt</span>`;
+      main.innerHTML = need > 0 ? `<span>Place ${need} more fire${need === 1 ? '' : 's'}</span>` : `${ICON.flame}<span>Test fires</span>`;
     } else if (v === 'sim') {
       main.disabled = true;
       main.innerHTML = '<span>Melting...</span>';
     } else if (v === 'review') {
       main.disabled = false;
       main.classList.add('btn-cool');
-      main.innerHTML = `${ICON.back}<span>Adjust embers</span>`;
+      main.innerHTML = `${ICON.back}<span>Move fires</span>`;
     } else {
       main.disabled = false;
       main.innerHTML = `${this.s.status === 'won' ? ICON.fire : ICON.snow}<span>${this.mode.doneLabel?.(this.s) ?? 'See results'}</span>`;
@@ -248,8 +294,8 @@ export class GameScreen {
     if (isRejection(r)) {
       this.board.nudge(i);
       sfx.invalid();
-      if (r === 'rock') toast('Rocks block heat. Embers can\'t sit on them.');
-      else if (r === 'full') toast(`All ${this.p.k} embers placed. Tap one to pick it up.`);
+      if (r === 'rock') toast('Rocks block heat. Fires can\'t go on rock.');
+      else if (r === 'full') toast(`All ${this.p.k} fires placed. Tap one to pick it up.`);
       return;
     }
     this.s = r;
@@ -259,7 +305,7 @@ export class GameScreen {
     this.syncControls();
     const chip = this.chips[this.s.placed.length - 1];
     if (this.s.placed.includes(i) && chip) anim(chip, [{ transform: 'scale(.6)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(0.34,1.56,0.64,1)' });
-    this.say(this.s.placed.includes(i) ? 'Ember placed' : 'Ember removed');
+    this.say(this.s.placed.includes(i) ? 'Fire placed' : 'Fire removed');
   }
 
   private doProbe(i: number): void {
@@ -267,7 +313,7 @@ export class GameScreen {
     if (isRejection(r)) {
       this.board.nudge(i);
       sfx.invalid();
-      toast(r === 'rock' ? 'Rocks never melt.' : 'Probes read melted cells only.');
+      toast(r === 'rock' ? 'Rocks never melt.' : 'Clues only work on melted water.');
       return;
     }
     const fresh = r.probes.length !== this.s.probes.length;
@@ -281,11 +327,18 @@ export class GameScreen {
   }
 
   private toggleProbe(): void {
+    if (this.view === 'review') {
+      this.backToSculpture();
+      this.probeMode = true;
+      sfx.toggle(true);
+      this.setView('placing');
+      return;
+    }
     if (this.view !== 'placing') return;
     this.probeMode = !this.probeMode;
     sfx.toggle(this.probeMode);
     this.setView('placing');
-    if (this.probeMode) toast('Tap a melted cell to read its hour (+1 point)');
+    
   }
 
   private clear(): void {
@@ -335,7 +388,7 @@ export class GameScreen {
     this.syncHud();
 
     if (r.won) {
-      this.say('Solved! Every ember found.');
+      this.say('Solved! You found every fire.');
       this.setView('done');
       const reward = applyWin(this.s, this.p);
       flash();
@@ -358,6 +411,8 @@ export class GameScreen {
     this.board.shake();
     const left = MAX_ATTEMPTS - this.s.attempts.length;
     const off = r.marks.size;
+    this.lastOff = off;
+    this.syncMission();
     this.say(`${off} cells off. ${left} melts left.`);
     if (this.s.status === 'lost') {
       toast(`${off} cell${off === 1 ? '' : 's'} off. Out of melts.`);
@@ -405,7 +460,7 @@ export class GameScreen {
     const n = this.p.board.size;
     sfx.whoosh();
     this.board.setWater(this.p.target, { stagger: (i) => Math.floor(i / n) * 26 + (i % n) * 5 });
-    this.board.showContour(false);
+    this.board.showContour(true);
     this.setView('placing');
   }
 

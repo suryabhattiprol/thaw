@@ -61,8 +61,8 @@ export function scoreSolve(s: GameState, p: Puzzle, now = Date.now()) {
   const base = 50 * p.k + 10 * p.hours;
   const bonuses: Bonus[] = [];
   const melts = s.attempts.length;
-  if (melts === 1) bonuses.push({ label: 'Perfect melt', points: 200, tone: 'gold' });
-  if (s.probes.length === 0) bonuses.push({ label: 'No probes', points: 100, tone: 'ice' });
+  if (melts === 1) bonuses.push({ label: 'First try', points: 200, tone: 'gold' });
+  if (s.probes.length === 0) bonuses.push({ label: 'No clues', points: 100, tone: 'ice' });
   if (now - s.startedAt < 45_000) bonuses.push({ label: 'Quick thaw', points: 75, tone: 'fire' });
   if (melts === 4) bonuses.push({ label: 'Clutch save', points: 120, tone: 'green' });
   const headline =

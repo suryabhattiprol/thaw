@@ -29,8 +29,8 @@ const STEPS: Step[] = [
   {
     kind: 'sandbox',
     kicker: 'Step 1 · Heat',
-    title: 'Embers melt ice',
-    text: 'Tap any block to drop an ember, then watch the heat spread one block per hour.',
+    title: 'Fire melts ice',
+    text: 'Tap any block to light a fire, then watch the heat spread one block per hour.',
     after: 'Heat ran for 2 hours, so it melted everything up to 2 blocks away. Try another spot, or go on.',
     board: board5([
       [1, 1, 1, 1, 1],
@@ -45,7 +45,7 @@ const STEPS: Step[] = [
     kind: 'sandbox',
     kicker: 'Step 2 · Thickness',
     title: 'Thick ice is slow',
-    text: 'Dots show how thick a block is. Heat needs one hour per dot to get through. Drop an ember beside the thick wall.',
+    text: 'Dots show how thick a block is. Heat needs one hour per dot to get through. Light a fire beside the thick wall.',
     after: 'See how the 3-dot wall held the heat back? Thick ice shapes every sculpture.',
     board: board5([
       [1, 1, 3, 1, 1],
@@ -60,7 +60,7 @@ const STEPS: Step[] = [
     kind: 'sandbox',
     kicker: 'Step 3 · Rocks',
     title: 'Rocks block heat',
-    text: 'Dark rocks never melt, and heat cannot pass through them. Drop an ember and watch it flow around.',
+    text: 'Dark rocks never melt, and heat cannot pass through them. Light a fire and watch it flow around.',
     after: 'Heat has to go the long way around rocks, so they leave sharp edges in the ice.',
     board: board5([
       [1, 1, 1, 1, 1],
@@ -74,22 +74,22 @@ const STEPS: Step[] = [
   {
     kind: 'match',
     kicker: 'Step 4 · Work backwards',
-    title: 'Where did it start?',
-    text: 'Now flip it around. The dashed outline shows what melted in 3 hours. Put the ember where the heat started.',
+    title: 'Now play detective',
+    text: 'In the real game you only see the result. A hidden fire burned for 3 hours and melted the dashed area. Tap where you think it started.',
     after: "That's the whole idea: you see the meltdown, you find the source.",
     retry: 'Not quite. Thick blocks hold heat back, so look for where the melt reaches furthest.',
   },
   {
     kind: 'game',
     kicker: 'Step 5 · The real thing',
-    title: 'Probe, then melt',
-    text: 'This board shows what is left after the heat. Tap Probe, then a melted block to read the hour it melted (0h is the ember). Place the ember and press Melt.',
+    title: 'Clue, then test',
+    text: 'A real puzzle. The water is what the hidden fire melted. Tap Clue, then a water spot, to see the hour it melted (0h = the fire itself). Then place your fire and press Test fires.',
   },
   {
     kind: 'finish',
     kicker: "You're ready",
     title: 'Go thaw something',
-    text: 'Each puzzle gives you 4 melts. Probes cost a point, so trust your eyes when you can.',
+    text: 'Every puzzle: find the hidden fires that melted the dashed area. You get 4 tests, and clues cost a point, so trust your eyes when you can.',
   },
 ];
 
@@ -202,7 +202,7 @@ export class IntroScreen {
         if (step.board.hardness[c] === 0) {
           b.nudge(c);
           sfx.invalid();
-          say('Embers cannot sit on rock. Pick an ice block.');
+          say('Fires cannot go on rock. Pick an ice block.');
           return;
         }
         b.setEmbers([c]);
@@ -217,7 +217,7 @@ export class IntroScreen {
       b.setMode('placing');
       const maps = allDistanceMaps(WARMUP.board);
       const target = maskFromTimes(maps[WARMUP.ember]!, WARMUP.hours);
-      const chip = el(`<div class="chips lesson__chips"><span class="chip">1 ember</span><span class="chip">Heat ran <b>${WARMUP.hours}h</b></span></div>`);
+      const chip = el(`<div class="chips lesson__chips"><span class="chip">1 hidden fire</span><span class="chip">Heat ran <b>${WARMUP.hours}h</b></span></div>`);
       body.append(chip, b.stage);
       b.drawContour(target);
       requestAnimationFrame(() => {
@@ -254,12 +254,12 @@ export class IntroScreen {
         load: () => state,
         save: (s) => (state = s),
         title: 'Practice',
-        subtitle: `${puzzle.board.size}×${puzzle.board.size} · 1 ember`,
+        subtitle: `${puzzle.board.size}×${puzzle.board.size} · 1 fire`,
         onFinish: (s) => {
           say(
             s.status === 'won'
-              ? `Solved with score ${s.probes.length + s.attempts.length}. Fewer probes and melts means a better score.`
-              : 'Out of melts, so the answer is shown. You will get the hang of it. On to the last step.',
+              ? `Solved with score ${s.probes.length + s.attempts.length}. Fewer clues and tests means a better score.`
+              : 'Out of tests, so the answer is shown. You will get the hang of it. On to the last step.',
           );
           this.setDone(true);
         },
@@ -273,7 +273,7 @@ export class IntroScreen {
       this.setDone(true);
       const modes = el(`<div class="finish">
         <div class="finish__row">${ICON.flame}<div><b>Daily challenge</b><span>One sculpture a day, the same for everyone. Keep your streak alive.</span></div></div>
-        <div class="finish__row">${ICON.grid}<div><b>50 levels</b><span>Start with one ember on a small board, finish on huge three-ember sculptures.</span></div></div>
+        <div class="finish__row">${ICON.grid}<div><b>50 levels</b><span>Start with one fire on a small board, finish on huge three-fire puzzles.</span></div></div>
         <div class="finish__row">${ICON.infinity}<div><b>Endless</b><span>Back-to-back sculptures that keep getting harder. How far can you go?</span></div></div>
         <div class="finish__row">${ICON.trophy}<div><b>Leaderboards</b><span>Pick a username and see how you stack up.</span></div></div>
       </div>`);

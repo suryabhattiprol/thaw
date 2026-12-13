@@ -62,7 +62,7 @@ export function levelMode(level: number): ModeAdapter {
     load: () => loadGameKey(key),
     save: (s) => saveGameKey(key, s),
     title: `Level ${level}`,
-    subtitle: `${p.board.size}×${p.board.size} · ${p.k} ember${p.k === 1 ? '' : 's'}`,
+    subtitle: `${p.board.size}×${p.board.size} · ${p.k} fire${p.k === 1 ? '' : 's'}`,
     leadChips: () => [chipButton('‹ Levels', nav.levels)],
     onFinish(s, reward) {
       if (s.status === 'won') {

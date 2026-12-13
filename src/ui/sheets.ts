@@ -67,7 +67,7 @@ export function openResult(
     <p class="result__sub"></p>
     <div class="scorecard">
       <div class="scorecard__big">${score(s)}</div>
-      <div class="scorecard__parts"><div><b>${s.probes.length}</b> probe${s.probes.length === 1 ? '' : 's'}</div><div><b>${s.attempts.length}</b> melt${s.attempts.length === 1 ? '' : 's'}</div><div>lower is better</div></div>
+      <div class="scorecard__parts"><div><b>${s.probes.length}</b> clue${s.probes.length === 1 ? '' : 's'}</div><div><b>${s.attempts.length}</b> test${s.attempts.length === 1 ? '' : 's'}</div><div>lower is better</div></div>
     </div>
     <div class="sheet-actions">
       <button class="btn btn-primary" data-act="share">${ICON.share}<span>Share result</span></button>
@@ -80,7 +80,7 @@ export function openResult(
   </div>`);
   const { weekday } = dayForNumber(s.number);
   body.querySelector('.result__sub')!.textContent = won
-    ? `Puzzle #${s.number} · ${WEEKDAYS[weekday]}, ${label}. You found every ember.`
+    ? `Puzzle #${s.number} · ${WEEKDAYS[weekday]}, ${label}. You found every fire.`
     : `Puzzle #${s.number} · ${WEEKDAYS[weekday]}, ${label}. The answer is on the board.`;
   if (opts.reward) body.querySelector('.scorecard')!.after(rewardPanel(opts.reward));
   if (isDaily) body.insertBefore(statsRow(st, today), body.querySelector('.sheet-actions'));
@@ -174,11 +174,11 @@ const rock = () => `<div class="cell is-rock" data-h="0"><div class="cell__rock"
 
 export function openHelp(onWarmup: () => void, onReduced: () => void): void {
   const body = el(`<div>
-    <div class="help-row">${mini([ice(1), ice(2), ice(3)], 3)}<p><b>Heat spreads one cell at a time.</b> Thin ice (1 dot) melts in 1 hour, thick ice (3 dots) takes 3.</p></div>
-    <div class="help-row">${mini([water(), water('has-ember'), water(), ice(2), water(), ice(1)], 3)}<p><b>Hidden embers melted this sculpture.</b> Place the same number of embers where you think they started.</p></div>
-    <div class="help-row">${mini([water('is-probed'), ice(2), rock(), water()], 2)}<p><b>Probe</b> a melted cell to read the hour it melted. Each probe costs 1 point. Rocks block heat.</p></div>
-    <div class="help-row">${mini([ice(2, 'mk-melt'), water('mk-ice')], 2)}<p><b>Melt</b> to test. <span style="color:var(--miss-melt)">Red</span> cells should have melted, <span style="color:var(--frost)">cyan</span> ones should have stayed ice. You get 4 melts.</p></div>
-    <div class="help-foot"><b>Score = probes + melts.</b> Lower is better. A new sculpture freezes every midnight.
+    <div class="help-row">${mini([ice(1), ice(2), ice(3)], 3)}<p><b>The goal:</b> hidden fires burned for a few hours and melted the water inside the dashed line. Find where each fire started.</p></div>
+    <div class="help-row">${mini([water(), water('has-ember'), water(), ice(2), water(), ice(1)], 3)}<p><b>Heat spreads one block per hour.</b> Each dot on a block is one more hour to melt through. Rocks block heat.</p></div>
+    <div class="help-row">${mini([water('is-probed'), ice(2), rock(), water()], 2)}<p><b>Clue:</b> tap a water spot to see the hour it melted. 0h means a fire started there. Each clue costs 1 point.</p></div>
+    <div class="help-row">${mini([ice(2, 'mk-melt'), water('mk-ice')], 2)}<p><b>Test fires</b> to burn from your spots. <span style="color:var(--miss-melt)">Red</span> cells should have melted, <span style="color:var(--frost)">cyan</span> ones should have stayed ice. You get 4 tests.</p></div>
+    <div class="help-foot"><b>Score = clues + tests.</b> Lower is better. A new sculpture freezes every midnight.
       <div class="ramp"></div></div>
     <div class="setting"><span>Reduce motion</span><button class="switch" role="switch" aria-label="Reduce motion"></button></div>
     <div class="setting"><span>New here?</span><button class="linkbtn" data-act="warmup">Replay the warm-up</button></div>
@@ -196,7 +196,7 @@ export function openHelp(onWarmup: () => void, onReduced: () => void): void {
     const p = PROFILES[wd]!;
     const r = el(`<div>${WEEKDAYS[wd]!.slice(0, 3)}<i></i></div>`);
     r.querySelector('i')!.setAttribute('style', `--diff:${DIFF_COLOR[p.label]}`);
-    r.title = `${p.k} embers, ${p.label}`;
+    r.title = `${p.k} fires, ${p.label}`;
     ramp.appendChild(r);
   });
   const sw = body.querySelector<HTMLButtonElement>('.switch')!;
@@ -288,7 +288,7 @@ export function openLevelResult(
     </div>
   </div>`);
   body.querySelector('.result__sub')!.textContent = won
-    ? `Score ${score(s)} (${s.probes.length} probe${s.probes.length === 1 ? '' : 's'}, ${s.attempts.length} melt${s.attempts.length === 1 ? '' : 's'}). ${stars < 3 ? 'Solve it in one melt with at most one probe for 3 stars.' : 'Perfect thaw.'}`
+    ? `Score ${score(s)} (${s.probes.length} clue${s.probes.length === 1 ? '' : 's'}, ${s.attempts.length} test${s.attempts.length === 1 ? '' : 's'}). ${stars < 3 ? 'Solve it on the first test with at most one clue for 3 stars.' : 'Perfect thaw.'}`
     : 'The answer is on the board. Give it another go.';
   if (reward) body.querySelector('.result__sub')!.after(rewardPanel(reward));
   const sheet = openSheet('', body, { label: won ? 'Level cleared' : 'Level failed' });
@@ -331,7 +331,7 @@ export function openEndlessResult(
   </div>`);
   body.querySelector('.result__sub')!.textContent = won
     ? `Sculpture ${run.index} solved with score ${score(s)}. Keep the run going.`
-    : `Out of melts on sculpture ${run.index + 1}. The answer is on the board.`;
+    : `Out of tests on sculpture ${run.index + 1}. The answer is on the board.`;
   if (reward) body.querySelector('.scorecard')!.after(rewardPanel(reward));
   const sheet = openSheet('', body, { label: won ? 'Sculpture solved' : 'Run over' });
   const wire = (a: string, fn?: () => void) =>
