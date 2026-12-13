@@ -16,6 +16,15 @@ Built for [Meltdown Hacks](https://meltdown-hacks.devpost.com/).
 
 **Score = probes + melts.** Lower is better.
 
+## Modes
+
+- **Interactive intro.** First visit walks you through heat, thick ice, rocks, working backwards, and one real practice puzzle, then lands on the home page.
+- **Daily challenge.** One sculpture a day, the same for everyone, with streaks and an archive.
+- **50 levels.** Five chapters from Thin Ice (5x5, one ember) to Permafrost (7x7, three embers). Earn up to 3 stars per level: 3 for solving in one melt with at most one probe.
+- **Endless.** Back-to-back sculptures that keep getting harder. One frozen board ends the run.
+- **Leaderboards.** Today's daily (lowest score), total level stars, and longest endless run.
+- **Sign up with just a username.** No email or password: the device keeps a secret key, which you can copy to sign in on another device.
+
 ## The daily loop
 
 - Puzzle #1 was Dec 1, 2026. Everyone gets the same puzzle on the same date, with a new one at local midnight.
@@ -26,6 +35,10 @@ Built for [Meltdown Hacks](https://meltdown-hacks.devpost.com/).
 ## How every puzzle is guaranteed fair
 
 Puzzles are generated in the browser from the date, so there is no server and no puzzle file. A cell melts when some ember's weighted distance to it is at most the hour count, so the melted area of any guess is just the bitwise OR of each ember's own melted area. Each cell's area fits in a 49-bit mask, which lets the generator test every possible placement in milliseconds and keep only boards with **exactly one** solution, where every ember matters and several near misses exist. `npm run validate` checks the first 730 days, and a golden-hash test freezes every published puzzle.
+
+## Backend
+
+Accounts and leaderboards live in Supabase. The `thaw_players` and `thaw_scores` tables have row level security on with no policies, so the public key cannot read or write them directly. Everything goes through five `SECURITY DEFINER` functions: `thaw_username_available`, `thaw_register`, `thaw_whoami`, `thaw_submit` and `thaw_leaderboard`. Device keys are stored only as SHA-256 hashes, usernames are filtered for profanity, and score submissions are range-checked and only ever improve a player's best.
 
 ## Tech
 

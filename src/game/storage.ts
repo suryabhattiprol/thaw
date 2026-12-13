@@ -32,6 +32,10 @@ function json<T>(key: string, fallback: T): T {
 
 export const loadGame = (n: number): GameState | null => json<GameState | null>(`game:${n}`, null);
 export const saveGame = (s: GameState): void => set(`game:${s.number}`, JSON.stringify(s));
+export const loadGameKey = (key: string): GameState | null => json<GameState | null>(`game:${key}`, null);
+export const saveGameKey = (key: string, s: GameState | null): void => set(`game:${key}`, JSON.stringify(s));
+export const getJSON = <T>(key: string, fallback: T): T => json<T>(key, fallback);
+export const setJSON = (key: string, value: unknown): void => set(key, JSON.stringify(value));
 export const loadStats = (): Stats => ({ ...emptyStats(), ...json<Partial<Stats>>('stats', {}) });
 export const saveStats = (s: Stats): void => set('stats', JSON.stringify(s));
 

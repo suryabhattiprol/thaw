@@ -48,7 +48,7 @@ function statsRow(st: Stats, today: number): HTMLElement {
   return row;
 }
 
-export function openResult(s: GameState, label: string, st: Stats, today: number, onArchive: () => void): void {
+export function openResult(s: GameState, label: string, st: Stats, today: number, opts: { onArchive: () => void; onLeaderboard: () => void }): void {
   const won = s.status === 'won';
   const isDaily = s.number === today;
   const body = el(`<div class="result ${won ? 'is-won' : 'is-lost'}">
@@ -61,7 +61,10 @@ export function openResult(s: GameState, label: string, st: Stats, today: number
     </div>
     <div class="sheet-actions">
       <button class="btn btn-primary" data-act="share">${ICON.share}<span>Share result</span></button>
-      <button class="btn" data-act="archive">${ICON.archive}<span>Play past puzzles</span></button>
+      <div class="sheet-actions__row">
+        <button class="btn" data-act="board">${ICON.trophy}<span>Leaderboard</span></button>
+        <button class="btn" data-act="archive">${ICON.archive}<span>Past dailies</span></button>
+      </div>
     </div>
     <div class="countdown">${isDaily ? 'Next THAW in' : 'Today\'s THAW is waiting'}<b class="mono"></b></div>
   </div>`);
@@ -82,8 +85,13 @@ export function openResult(s: GameState, label: string, st: Stats, today: number
   });
   body.querySelector('[data-act="archive"]')!.addEventListener('click', async () => {
     await sheet.close();
-    onArchive();
+    opts.onArchive();
   });
+  body.querySelector('[data-act="board"]')!.addEventListener('click', async () => {
+    await sheet.close();
+    opts.onLeaderboard();
+  });
+  if (isDaily && won) addSignupNudge(body, sheet.close);
   if (!reducedMotion()) {
     anim(body.querySelector('.result__badge'), [{ transform: 'scale(.4) rotate(-20deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
       duration: 600,
@@ -197,3 +205,128 @@ export function openHelp(onWarmup: () => void, onReduced: () => void): void {
 }
 
 import { DROP_MARK as DROP, FLAKE_MARK as FLAKE } from './icons';
+
+// ---------- shared result pieces ----------
+
+let signupOpener: (() => void) | null = null;
+let meGetter: () => boolean = () => false;
+/** main.ts registers how to open sign-up and how to tell if we're signed in (avoids an import cycle). */
+export function registerAccountHooks(open: () => void, signedIn: () => boolean): void {
+  signupOpener = open;
+  meGetter = signedIn;
+}
+
+function addSignupNudge(body: HTMLElement, close: () => Promise<void>): void {
+  if (meGetter() || !signupOpener) return;
+  const n = el(`<button class="nudge">${ICON.trophy}<span><b>Get on the leaderboard.</b> Pick a username, no email needed.</span></button>`);
+  n.addEventListener('click', async () => {
+    await close();
+    signupOpener?.();
+  });
+  body.querySelector('.sheet-actions')!.after(n);
+}
+
+function badge(won: boolean): string {
+  return `<div class="result__badge">${won ? ICON.fire : ICON.snowFill}</div>`;
+}
+
+function popIn(body: HTMLElement): void {
+  if (reducedMotion()) return;
+  anim(body.querySelector('.result__badge'), [{ transform: 'scale(.4) rotate(-20deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
+    duration: 600,
+    delay: 120,
+    easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+    fill: 'backwards',
+  });
+  body.querySelectorAll<HTMLElement>('.star').forEach((st, i) =>
+    anim(st, [{ transform: 'scale(0) rotate(-40deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], {
+      duration: 520,
+      delay: 380 + i * 160,
+      easing: 'cubic-bezier(0.34, 1.7, 0.64, 1)',
+      fill: 'backwards',
+    }),
+  );
+}
+
+export function starsHtml(n: number, max = 3): string {
+  let out = '';
+  for (let i = 0; i < max; i++) out += `<span class="star ${i < n ? 'is-on' : ''}">${ICON.star}</span>`;
+  return out;
+}
+
+export function openLevelResult(
+  s: GameState,
+  level: number,
+  stars: number,
+  act: { next: (() => void) | null; retry: () => void; map: () => void },
+): void {
+  const won = s.status === 'won';
+  const body = el(`<div class="result ${won ? 'is-won' : 'is-lost'}">
+    ${badge(won)}
+    <h3>${won ? `Level ${level} cleared` : 'Frozen'}</h3>
+    ${won ? `<div class="stars">${starsHtml(stars)}</div>` : ''}
+    <p class="result__sub"></p>
+    <div class="sheet-actions">
+      ${won && act.next ? `<button class="btn btn-primary" data-act="next">${ICON.play}<span>Next level</span></button>` : ''}
+      ${!won ? `<button class="btn btn-primary" data-act="retry">${ICON.undo}<span>Try again</span></button>` : ''}
+      <div class="sheet-actions__row">
+        ${won ? `<button class="btn" data-act="retry">${ICON.undo}<span>Replay</span></button>` : ''}
+        <button class="btn" data-act="map">${ICON.grid}<span>All levels</span></button>
+      </div>
+    </div>
+  </div>`);
+  body.querySelector('.result__sub')!.textContent = won
+    ? `Score ${score(s)} (${s.probes.length} probe${s.probes.length === 1 ? '' : 's'}, ${s.attempts.length} melt${s.attempts.length === 1 ? '' : 's'}). ${stars < 3 ? 'Solve it in one melt with at most one probe for 3 stars.' : 'Perfect thaw.'}`
+    : 'The answer is on the board. Give it another go.';
+  const sheet = openSheet('', body, { label: won ? 'Level cleared' : 'Level failed' });
+  const wire = (a: string, fn: (() => void) | null) =>
+    body.querySelectorAll(`[data-act="${a}"]`).forEach((b) =>
+      b.addEventListener('click', async () => {
+        await sheet.close();
+        fn?.();
+      }),
+    );
+  wire('next', act.next);
+  wire('retry', act.retry);
+  wire('map', act.map);
+  popIn(body);
+}
+
+export function openEndlessResult(
+  s: GameState,
+  run: { solved: number; score: number; index: number },
+  better: boolean | null,
+  act: { next: () => void; home: () => void; board?: () => void },
+): void {
+  const won = s.status === 'won';
+  const body = el(`<div class="result ${won ? 'is-won' : 'is-lost'}">
+    ${badge(won)}
+    <h3>${won ? 'Thawed!' : 'Run over'}</h3>
+    <p class="result__sub"></p>
+    <div class="scorecard">
+      <div class="scorecard__big">${run.solved}</div>
+      <div class="scorecard__parts"><div><b>sculpture${run.solved === 1 ? '' : 's'}</b> thawed</div><div>run score <b>${run.score}</b></div><div>${won ? 'they get harder' : better ? '<b style="color:var(--success)">new best!</b>' : 'lower score breaks ties'}</div></div>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-primary" data-act="next">${ICON.play}<span>${won ? 'Next sculpture' : 'New run'}</span></button>
+      <div class="sheet-actions__row">
+        ${!won && act.board ? `<button class="btn" data-act="board">${ICON.trophy}<span>Leaderboard</span></button>` : ''}
+        <button class="btn" data-act="home">${ICON.home}<span>Home</span></button>
+      </div>
+    </div>
+  </div>`);
+  body.querySelector('.result__sub')!.textContent = won
+    ? `Sculpture ${run.index} solved with score ${score(s)}. Keep the run going.`
+    : `Out of melts on sculpture ${run.index + 1}. The answer is on the board.`;
+  const sheet = openSheet('', body, { label: won ? 'Sculpture solved' : 'Run over' });
+  const wire = (a: string, fn?: () => void) =>
+    body.querySelector(`[data-act="${a}"]`)?.addEventListener('click', async () => {
+      await sheet.close();
+      fn?.();
+    });
+  wire('next', act.next);
+  wire('home', act.home);
+  wire('board', act.board);
+  if (!won) addSignupNudge(body, sheet.close);
+  popIn(body);
+}

@@ -5,34 +5,44 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/board.css';
 import './styles/ui.css';
-import { puzzleNumberFor } from './engine/date';
+import './styles/pages.css';
 import { installSpringVars, setReducedOverride } from './fx/motion';
 import { installAudioUnlock, isMuted, setMuted, sfx } from './fx/sound';
-import { isOnboarded, loadSettings, loadStats, saveSettings, setOnboarded } from './game/storage';
+import { getMe, onMe } from './game/account';
+import { loadRun, newRun } from './game/progress';
+import { isOnboarded, loadSettings, saveSettings, setOnboarded } from './game/storage';
+import { openAccount, openSignup } from './ui/account-sheets';
 import { GameScreen } from './ui/game-screen';
+import { HomeScreen } from './ui/home';
 import { ICON } from './ui/icons';
+import { IntroScreen } from './ui/intro';
+import { LeaderboardScreen } from './ui/leaderboard';
+import { LevelsScreen } from './ui/levels';
+import { dailyMode, endlessMode, levelMode } from './ui/modes';
+import { type BoardTab, nav, today } from './ui/nav';
 import { closeSheet } from './ui/sheet';
-import { openArchive, openHelp, openStats } from './ui/sheets';
+import { openHelp, registerAccountHooks } from './ui/sheets';
 import { toast } from './ui/toast';
-import { WarmupScreen } from './ui/warmup';
+import { LEVEL_COUNT } from './engine/generate';
+import { loadLevels, unlockedUpTo } from './game/progress';
 
 const settings = loadSettings();
 if (settings.reduced !== null) setReducedOverride(settings.reduced);
 installSpringVars();
 setMuted(settings.muted === true);
 installAudioUnlock();
+registerAccountHooks(openSignup, () => !!getMe());
 
 const app = document.getElementById('app')!;
 app.className = 'app';
 app.innerHTML = `<div class="aurora" aria-hidden="true"><i></i><i></i></div>
 <div class="shell">
   <header class="topbar">
-    <a class="wordmark" href="#/" aria-label="THAW, today's puzzle"><h1>TH<span class="a">A</span>W</h1></a>
+    <a class="wordmark" href="#/" aria-label="THAW home"><h1>TH<span class="a">A</span>W</h1></a>
     <nav class="topbar__actions">
       <button class="iconbtn" data-act="sound" aria-label="Sound" aria-pressed="true">${ICON.sound}</button>
       <button class="iconbtn" data-act="help" aria-label="How to play">${ICON.help}</button>
-      <button class="iconbtn" data-act="archive" aria-label="Archive">${ICON.archive}</button>
-      <button class="iconbtn" data-act="stats" aria-label="Statistics">${ICON.stats}</button>
+      <button class="iconbtn iconbtn--me" data-act="me" aria-label="Sign up"></button>
     </nav>
   </header>
   <div class="view" style="display:contents"></div>
@@ -40,46 +50,48 @@ app.innerHTML = `<div class="aurora" aria-hidden="true"><i></i><i></i></div>
 const viewHost = app.querySelector<HTMLElement>('.view')!;
 
 let screen: { root: HTMLElement; destroy(): void } | null = null;
-let currentNumber = 0;
-const today = () => puzzleNumberFor(new Date());
 
 function mount(next: { root: HTMLElement; destroy(): void }): void {
   screen?.destroy();
   screen = next;
   viewHost.replaceChildren(next.root);
+  window.scrollTo({ top: 0 });
   next.root.animate?.([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], {
     duration: 320,
     easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
   });
 }
 
-function go(n: number): void {
-  location.hash = n === today() ? '#/' : `#/p/${n}`;
+function finishIntro(): void {
+  setOnboarded();
+  if (location.hash === '#/' || location.hash === '') route();
+  else location.hash = '#/';
 }
 
 function route(): void {
   void closeSheet();
+  const hash = location.hash || '#/';
   const t = today();
-  const hash = location.hash;
-  if (hash === '#/warmup' || (!isOnboarded() && !hash.startsWith('#/p/'))) {
-    currentNumber = 0;
-    mount(
-      new WarmupScreen(() => {
-        setOnboarded();
-        if (location.hash === '#/') route();
-        else location.hash = '#/';
-      }),
-    );
-    return;
+  if (hash === '#/intro' || (!isOnboarded() && (hash === '#/' || hash === '#'))) return mount(new IntroScreen(finishIntro));
+  let m: RegExpExecArray | null;
+  if (hash === '#/daily') return mount(new GameScreen(dailyMode(t)));
+  if ((m = /^#\/(?:daily|p)\/(\d+)$/.exec(hash))) {
+    const n = Number(m[1]);
+    if (n >= 1 && n <= t) return mount(new GameScreen(dailyMode(n)));
+    history.replaceState(null, '', '#/daily');
+    return mount(new GameScreen(dailyMode(t)));
   }
-  const m = /^#\/p\/(\d+)$/.exec(hash);
-  let n = m ? Number(m[1]) : t;
-  if (!(n >= 1 && n <= t)) {
-    n = t;
-    history.replaceState(null, '', '#/');
+  if (hash === '#/levels') return mount(new LevelsScreen());
+  if ((m = /^#\/level\/(\d+)$/.exec(hash))) {
+    const L = Number(m[1]);
+    if (L >= 1 && L <= LEVEL_COUNT && L <= unlockedUpTo(loadLevels())) return mount(new GameScreen(levelMode(L)));
+    history.replaceState(null, '', '#/levels');
+    return mount(new LevelsScreen());
   }
-  currentNumber = n;
-  mount(new GameScreen(n, t, go));
+  if (hash === '#/endless') return mount(new GameScreen(endlessMode(loadRun() ?? newRun())));
+  if ((m = /^#\/leaderboard(?:\/(daily|levels|endless))?$/.exec(hash))) return mount(new LeaderboardScreen((m[1] as BoardTab) ?? 'daily'));
+  if (hash !== '#/') history.replaceState(null, '', '#/');
+  mount(new HomeScreen());
 }
 
 const soundBtn = app.querySelector<HTMLButtonElement>('[data-act="sound"]')!;
@@ -97,14 +109,31 @@ soundBtn.addEventListener('click', () => {
   sfx.toggle(true);
 });
 
+const meBtn = app.querySelector<HTMLButtonElement>('[data-act="me"]')!;
+const syncMe = () => {
+  const me = getMe();
+  if (me) {
+    meBtn.innerHTML = '';
+    const s = document.createElement('span');
+    s.className = 'avatar';
+    s.textContent = me.username.slice(0, 1).toUpperCase();
+    meBtn.appendChild(s);
+    meBtn.setAttribute('aria-label', `Profile: ${me.username}`);
+  } else {
+    meBtn.innerHTML = ICON.user;
+    meBtn.setAttribute('aria-label', 'Sign up');
+  }
+};
+syncMe();
+onMe(syncMe);
+meBtn.addEventListener('click', openAccount);
+
 app.querySelector('[data-act="help"]')!.addEventListener('click', () =>
   openHelp(
-    () => (location.hash = '#/warmup'),
+    () => nav.intro(),
     () => {},
   ),
 );
-app.querySelector('[data-act="archive"]')!.addEventListener('click', () => openArchive(today(), currentNumber, go));
-app.querySelector('[data-act="stats"]')!.addEventListener('click', () => openStats(loadStats(), today()));
 
 window.addEventListener('hashchange', route);
 route();
@@ -115,6 +144,6 @@ setInterval(() => {
   const t = today();
   if (t !== lastDay) {
     lastDay = t;
-    toast(`Puzzle #${t} is ready`, { label: 'Play', run: () => go(t) });
+    toast(`Daily #${t} is ready`, { label: 'Play', run: () => nav.daily() });
   }
 }, 30_000);

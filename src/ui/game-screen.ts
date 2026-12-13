@@ -1,6 +1,5 @@
-import { WEEKDAYS } from '../engine/difficulty';
-import { dayForNumber, formatDay, msUntilLocalMidnight } from '../engine/date';
-import { type Puzzle, getPuzzle } from '../engine/generate';
+import { msUntilLocalMidnight } from '../engine/date';
+import type { Puzzle } from '../engine/generate';
 import { meltMask, meltTimes } from '../engine/sim';
 import { EASE_OUT, anim, wait } from '../fx/motion';
 import {
@@ -13,13 +12,31 @@ import {
   probe,
   toggleEmber,
 } from '../game/game';
-import { recordDaily } from '../game/stats';
 import { sfx } from '../fx/sound';
-import { loadGame, loadStats, saveGame, saveStats } from '../game/storage';
 import { BoardView } from './board';
 import { ICON, PIP_DEFS, PIP_SVG } from './icons';
-import { DIFF_COLOR, fmtCountdown, openArchive, openResult } from './sheets';
+import { DIFF_COLOR, fmtCountdown } from './sheets';
 import { toast } from './toast';
+
+/** Everything that differs between daily, level, endless and tutorial play. */
+export interface ModeAdapter {
+  puzzle: Puzzle;
+  load(): GameState | null;
+  save(s: GameState): void;
+  title: string;
+  subtitle: string;
+  /** chips shown before the difficulty chip, such as a Home button */
+  leadChips?: () => HTMLElement[];
+  /** show a countdown to midnight once finished */
+  countdown?: boolean;
+  /** open results automatically when a finished game is reopened */
+  resultsOnRestore?: boolean;
+  /** called once, after the win or loss flourish */
+  onFinish(s: GameState): void;
+  /** the done-view button */
+  onResults(s: GameState): void;
+  doneLabel?: (s: GameState) => string;
+}
 
 type View = 'placing' | 'sim' | 'review' | 'done';
 
@@ -49,13 +66,9 @@ export class GameScreen {
   private timers: number[] = [];
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
 
-  constructor(
-    readonly number: number,
-    readonly today: number,
-    private go: (n: number) => void,
-  ) {
-    this.p = getPuzzle(number);
-    this.s = loadGame(number) ?? newGame(number);
+  constructor(private mode: ModeAdapter) {
+    this.p = mode.puzzle;
+    this.s = mode.load() ?? newGame(mode.puzzle.number);
     this.board = new BoardView(this.p.board);
     this.root = this.build();
     this.board.onCell = (i) => this.onCell(i);
@@ -72,23 +85,20 @@ export class GameScreen {
   // ---------- build ----------
 
   private build(): HTMLElement {
-    const { weekday } = dayForNumber(this.number);
-    const archive = this.number !== this.today;
     const root = html(`<main class="screen"></main>`);
 
     const meta = html(`<div class="meta">
-      <div class="meta__title"><span class="meta__num">${archive ? 'Archive ' : ''}#${this.number}</span><span class="meta__date">${WEEKDAYS[weekday]!.slice(0, 3)}, ${formatDay(this.number)}</span></div>
+      <div class="meta__title"><span class="meta__num"></span><span class="meta__date"></span></div>
       <div class="chips">
         <span class="chip"><i class="dot"></i><b>${this.p.label}</b></span>
         <span class="chip">Heat ran <b>${this.p.hours}h</b></span>
       </div>
     </div>`);
+    meta.querySelector('.meta__num')!.textContent = this.mode.title;
+    meta.querySelector('.meta__date')!.textContent = this.mode.subtitle;
     meta.querySelector<HTMLElement>('.dot')!.style.setProperty('--diff', DIFF_COLOR[this.p.label]!);
-    if (archive) {
-      const back = html(`<button class="chip chip--link">Back to today</button>`);
-      back.addEventListener('click', () => this.go(this.today));
-      meta.querySelector('.chips')!.prepend(back);
-    }
+    const lead = this.mode.leadChips?.() ?? [];
+    meta.querySelector('.chips')!.prepend(...lead);
 
     this.hud = html(`<div class="hud" aria-label="Status">
       <div class="hud__group"><span class="hud__label">Embers</span><span class="ember-chips" style="display:flex;gap:6px"></span></div>
@@ -146,7 +156,7 @@ export class GameScreen {
       this.setView('placing');
     } else {
       this.showFinal(false);
-      if (this.number === this.today) this.timers.push(window.setTimeout(() => this.openResult(), 650));
+      if (this.mode.resultsOnRestore) this.timers.push(window.setTimeout(() => this.mode.onResults(this.s), 650));
     }
     this.syncHud(false);
   }
@@ -192,7 +202,7 @@ export class GameScreen {
       main.innerHTML = `${ICON.back}<span>Adjust embers</span>`;
     } else {
       main.disabled = false;
-      main.innerHTML = `${this.s.status === 'won' ? ICON.fire : ICON.snow}<span>See results</span>`;
+      main.innerHTML = `${this.s.status === 'won' ? ICON.fire : ICON.snow}<span>${this.mode.doneLabel?.(this.s) ?? 'See results'}</span>`;
     }
   }
 
@@ -209,7 +219,7 @@ export class GameScreen {
   }
 
   private save(): void {
-    saveGame(this.s);
+    this.mode.save(this.s);
   }
 
   private say(msg: string): void {
@@ -282,7 +292,7 @@ export class GameScreen {
   private main(): void {
     if (this.view === 'placing') void this.doMelt();
     else if (this.view === 'review') this.backToSculpture();
-    else if (this.view === 'done') this.openResult();
+    else if (this.view === 'done') this.mode.onResults(this.s);
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -318,12 +328,11 @@ export class GameScreen {
     if (r.won) {
       this.say('Solved! Every ember found.');
       sfx.win();
-      this.finishDaily();
       this.setView('done');
       await this.board.winFx(this.p.embers, this.p.times, this.p.hours);
       this.board.setAnswer(this.p.embers);
       this.startCountdown();
-      this.openResult();
+      this.mode.onFinish(this.s);
       return;
     }
 
@@ -337,12 +346,11 @@ export class GameScreen {
     if (this.s.status === 'lost') {
       toast(`${off} cell${off === 1 ? '' : 's'} off. Out of melts.`);
       await wait(1100);
-      this.finishDaily();
       sfx.lose();
       await this.board.lossFx(this.p.embers, this.p.target, this.p.times);
       this.setView('done');
       this.startCountdown();
-      this.openResult();
+      this.mode.onFinish(this.s);
     } else {
       toast(`${off} cell${off === 1 ? '' : 's'} off · ${left} melt${left === 1 ? '' : 's'} left`);
     }
@@ -376,22 +384,10 @@ export class GameScreen {
     this.setView('placing');
   }
 
-  private finishDaily(): void {
-    if (this.number !== this.today) return;
-    const st = recordDaily(loadStats(), this.number, this.s.status === 'won', this.s.probes.length + this.s.attempts.length);
-    saveStats(st);
-  }
-
-  private openResult(): void {
-    openResult(this.s, this.p.label, loadStats(), this.today, () =>
-      openArchive(this.today, this.number, (n) => this.go(n)),
-    );
-  }
-
   private startCountdown(): void {
-    if (this.number !== this.today || this.countdownChip) return;
+    if (!this.mode.countdown || this.countdownChip) return;
     const chip = html(`<span class="chip">Next <b class="mono"></b></span>`);
-    this.root.querySelector('.chips')!.replaceChildren(chip);
+    this.root.querySelector('.chips')!.replaceChildren(...(this.mode.leadChips?.() ?? []), chip);
     const b = chip.querySelector('b')!;
     const tick = () => (b.textContent = fmtCountdown(msUntilLocalMidnight(new Date())));
     tick();

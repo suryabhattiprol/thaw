@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "validate": "tsx scripts/validate-puzzles.ts",
+    "validate": "tsx scripts/validate-puzzles.ts && tsx scripts/validate-modes.ts",
     "solve": "tsx scripts/solve.ts",
     "golden": "tsx scripts/golden.ts"
   },

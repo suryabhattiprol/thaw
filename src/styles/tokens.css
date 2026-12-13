@@ -1,3 +1,12 @@
+/* Unbounded draws 0 as a perfect circle, so digits in display text come from Manrope. */
+@font-face {
+  font-family: 'Thaw Digits';
+  src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
+
 :root {
   --bg-0: #060a13;
   --bg-1: #0b1322;
@@ -29,7 +38,7 @@
   --success: #7cffb2;
   --probe: #ffb86b;
 
-  --font-display: 'Unbounded Variable', 'Unbounded', system-ui, sans-serif;
+  --font-display: 'Thaw Digits', 'Unbounded Variable', 'Unbounded', system-ui, sans-serif;
   --font-ui: 'Manrope Variable', 'Manrope', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
 

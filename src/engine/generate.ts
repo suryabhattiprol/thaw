@@ -1,5 +1,5 @@
 import { allDistanceMaps } from './dijkstra';
-import { PROFILES, type Profile } from './difficulty';
+import { PROFILES, type Profile, endlessProfile, levelProfile } from './difficulty';
 import { dayForNumber } from './date';
 import { type Board, type Hardness, type Mask, colOf, idx, maskCount, neighbours, rowOf } from './grid';
 import { hash32, mulberry32, type Rng } from './rng';
@@ -10,7 +10,10 @@ export const SIZE = 7;
 const STRICT_RETRIES = 400;
 const MIN_NEAR_MISSES = 3;
 
+export type Mode = 'daily' | 'level' | 'endless' | 'tutorial';
+
 export interface Puzzle {
+  mode: Mode;
   number: number;
   board: Board;
   k: number;
@@ -27,50 +30,50 @@ export interface Puzzle {
 
 type Axis = 'v' | 'h';
 
-function mirror(i: number, axis: Axis): number {
-  const r = rowOf(SIZE, i);
-  const c = colOf(SIZE, i);
-  return axis === 'v' ? idx(SIZE, r, SIZE - 1 - c) : idx(SIZE, SIZE - 1 - r, c);
+function mirror(n: number, i: number, axis: Axis): number {
+  const r = rowOf(n, i);
+  const c = colOf(n, i);
+  return axis === 'v' ? idx(n, r, n - 1 - c) : idx(n, n - 1 - r, c);
 }
 
-function inHalf(i: number, axis: Axis): boolean {
-  const mid = (SIZE - 1) / 2;
-  return axis === 'v' ? colOf(SIZE, i) <= mid : rowOf(SIZE, i) <= mid;
+function inHalf(n: number, i: number, axis: Axis): boolean {
+  const mid = (n - 1) / 2;
+  return axis === 'v' ? colOf(n, i) <= mid : rowOf(n, i) <= mid;
 }
 
-function makeHardness(rng: Rng, axis: Axis): Hardness[] {
-  const n = SIZE * SIZE;
+function makeHardness(rng: Rng, axis: Axis, size: number): Hardness[] {
+  const n = size * size;
   const h = new Array<number>(n).fill(1);
   for (let i = 0; i < n; i++) {
-    if (!inHalf(i, axis)) continue;
+    if (!inHalf(size, i, axis)) continue;
     const roll = rng.int(0, 99);
     h[i] = roll < 36 ? 1 : roll < 68 ? 2 : 3;
   }
-  for (let i = 0; i < n; i++) if (!inHalf(i, axis)) h[i] = h[mirror(i, axis)]!;
+  for (let i = 0; i < n; i++) if (!inHalf(size, i, axis)) h[i] = h[mirror(size, i, axis)]!;
   // Integer smoothing so hardness forms veins and pockets.
   for (let pass = 0; pass < 1; pass++) {
     const next = h.slice();
     for (let i = 0; i < n; i++) {
-      if (!inHalf(i, axis) || !rng.chance(0.3)) continue;
-      const nb = neighbours(SIZE, i);
+      if (!inHalf(size, i, axis) || !rng.chance(0.3)) continue;
+      const nb = neighbours(size, i);
       let sum = 0;
       for (const j of nb) sum += h[j]!;
       next[i] = Math.floor((2 * sum + nb.length) / (2 * nb.length));
     }
-    for (let i = 0; i < n; i++) if (!inHalf(i, axis)) next[i] = next[mirror(i, axis)]!;
+    for (let i = 0; i < n; i++) if (!inHalf(size, i, axis)) next[i] = next[mirror(size, i, axis)]!;
     for (let i = 0; i < n; i++) h[i] = next[i]!;
   }
   return h as Hardness[];
 }
 
-function placeRocks(rng: Rng, h: Hardness[], axis: Axis, count: number): void {
-  const n = SIZE * SIZE;
+function placeRocks(rng: Rng, h: Hardness[], axis: Axis, count: number, size: number): void {
+  const n = size * size;
   let placed = 0;
   let guard = 0;
   while (placed < count && guard++ < 200) {
     const i = rng.int(0, n - 1);
     if (h[i] === 0) continue;
-    const m = mirror(i, axis);
+    const m = mirror(size, i, axis);
     if (m === i) {
       if (count - placed === 1 || rng.chance(0.25)) {
         h[i] = 0;
@@ -113,9 +116,8 @@ function pickEmbers(rng: Rng, board: Board, k: number): number[] | null {
     while (out.length < k && guard++ < 100) {
       const i = rng.int(0, n - 1);
       if (board.hardness[i] === 0 || out.includes(i)) continue;
-      const ok = out.every(
-        (j) => Math.abs(rowOf(SIZE, i) - rowOf(SIZE, j)) + Math.abs(colOf(SIZE, i) - colOf(SIZE, j)) >= 3,
-      );
+      const s = board.size;
+      const ok = out.every((j) => Math.abs(rowOf(s, i) - rowOf(s, j)) + Math.abs(colOf(s, i) - colOf(s, j)) >= 3);
       if (ok) out.push(i);
     }
     if (out.length === k) return out.sort((a, b) => a - b);
@@ -123,12 +125,22 @@ function pickEmbers(rng: Rng, board: Board, k: number): number[] | null {
   return null;
 }
 
-function tryBuild(number: number, retry: number, profile: Profile, weekday: number, relaxed: boolean): Puzzle | null {
-  const rng = mulberry32(hash32(number, retry));
+interface Spec {
+  mode: Mode;
+  number: number;
+  seed: (retry: number) => number;
+  profile: Profile;
+  weekday: number;
+}
+
+function tryBuild(spec: Spec, retry: number, relaxed: boolean): Puzzle | null {
+  const { profile, number, weekday } = spec;
+  const size = profile.size ?? SIZE;
+  const rng = mulberry32(spec.seed(retry));
   const axis: Axis = rng.chance(0.6) ? 'v' : 'h';
-  const hardness = makeHardness(rng, axis);
-  placeRocks(rng, hardness, axis, rng.int(profile.rocks[0], profile.rocks[1]));
-  const board: Board = { size: SIZE, hardness };
+  const hardness = makeHardness(rng, axis, size);
+  placeRocks(rng, hardness, axis, rng.int(profile.rocks[0], profile.rocks[1]), size);
+  const board: Board = { size, hardness };
   if (!connected(board)) return null;
   const embers = pickEmbers(rng, board, profile.k);
   if (!embers) return null;
@@ -144,6 +156,7 @@ function tryBuild(number: number, retry: number, profile: Profile, weekday: numb
   if (!everyEmberNecessary(solo, embers, target)) return null;
   if (!relaxed && nearMissCount(board, solo, profile.k, target, 3, MIN_NEAR_MISSES) < MIN_NEAR_MISSES) return null;
   return {
+    mode: spec.mode,
     number,
     board,
     k: profile.k,
@@ -158,18 +171,46 @@ function tryBuild(number: number, retry: number, profile: Profile, weekday: numb
   };
 }
 
-export function generatePuzzle(number: number): Puzzle {
-  const { weekday } = dayForNumber(number);
-  const profile = PROFILES[weekday]!;
+function build(spec: Spec): Puzzle {
   for (let retry = 0; retry < STRICT_RETRIES; retry++) {
-    const p = tryBuild(number, retry, profile, weekday, false);
+    const p = tryBuild(spec, retry, false);
     if (p) return p;
   }
   for (let retry = STRICT_RETRIES; retry < STRICT_RETRIES * 4; retry++) {
-    const p = tryBuild(number, retry, profile, weekday, true);
+    const p = tryBuild(spec, retry, true);
     if (p) return p;
   }
-  throw new Error(`Could not generate puzzle #${number}`);
+  throw new Error(`Could not generate ${spec.mode} #${spec.number}`);
+}
+
+/** Daily puzzle. Frozen by tests/golden.json: never change what this produces. */
+export function generatePuzzle(number: number): Puzzle {
+  const { weekday } = dayForNumber(number);
+  return build({ mode: 'daily', number, weekday, profile: PROFILES[weekday]!, seed: (r) => hash32(number, r) });
+}
+
+export const LEVEL_COUNT = 50;
+
+/** Campaign level 1..50, easy to hard. */
+export function generateLevel(level: number): Puzzle {
+  const profile = levelProfile(level);
+  return build({ mode: 'level', number: level, weekday: -1, profile, seed: (r) => hash32(hash32(0x1e7e1, level), r) });
+}
+
+/** Endless puzzle `index` (0-based) of the run identified by `runSeed`. */
+export function generateEndless(runSeed: number, index: number): Puzzle {
+  const profile = endlessProfile(index);
+  return build({ mode: 'endless', number: index + 1, weekday: -1, profile, seed: (r) => hash32(hash32(runSeed >>> 0, index + 0x5eed), r) });
+}
+
+const levelCache = new Map<number, Puzzle>();
+export function getLevel(level: number): Puzzle {
+  let p = levelCache.get(level);
+  if (!p) {
+    p = generateLevel(level);
+    levelCache.set(level, p);
+  }
+  return p;
 }
 
 const cache = new Map<number, Puzzle>();
