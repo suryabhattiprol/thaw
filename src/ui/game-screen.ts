@@ -13,6 +13,8 @@ import {
   toggleEmber,
 } from '../game/game';
 import { sfx } from '../fx/sound';
+import { burst, confetti, flash } from '../fx/celebrate';
+import { CELL_POINTS, type Reward, applyLoss, applyWin, getProgress } from '../game/rewards';
 import { BoardView } from './board';
 import { ICON, PIP_DEFS, PIP_SVG } from './icons';
 import { DIFF_COLOR, fmtCountdown } from './sheets';
@@ -31,14 +33,16 @@ export interface ModeAdapter {
   countdown?: boolean;
   /** open results automatically when a finished game is reopened */
   resultsOnRestore?: boolean;
-  /** called once, after the win or loss flourish */
-  onFinish(s: GameState): void;
+  /** called once, after the win or loss flourish (reward is set on wins) */
+  onFinish(s: GameState, reward: Reward | null): void;
   /** the done-view button */
   onResults(s: GameState): void;
   doneLabel?: (s: GameState) => string;
 }
 
 type View = 'placing' | 'sim' | 'review' | 'done';
+
+const multLabel = (m: number) => (Number.isInteger(m) ? String(m) : m.toFixed(1));
 
 const html = (s: string): HTMLElement => {
   const d = document.createElement('div');
@@ -99,6 +103,11 @@ export class GameScreen {
     meta.querySelector<HTMLElement>('.dot')!.style.setProperty('--diff', DIFF_COLOR[this.p.label]!);
     const lead = this.mode.leadChips?.() ?? [];
     meta.querySelector('.chips')!.prepend(...lead);
+    const prog = getProgress();
+    if (prog.combo >= 1) {
+      const c = html(`<span class="chip chip--combo" title="Win streak multiplier">${ICON.flame}<b>${prog.combo}</b><span>${prog.multiplier > 1 ? `x${multLabel(prog.multiplier)}` : 'streak'}</span></span>`);
+      meta.querySelector('.chips')!.prepend(c);
+    }
 
     this.hud = html(`<div class="hud" aria-label="Status">
       <div class="hud__group"><span class="hud__label">Embers</span><span class="ember-chips" style="display:flex;gap:6px"></span></div>
@@ -327,12 +336,19 @@ export class GameScreen {
 
     if (r.won) {
       this.say('Solved! Every ember found.');
-      sfx.win();
       this.setView('done');
-      await this.board.winFx(this.p.embers, this.p.times, this.p.hours);
+      const reward = applyWin(this.s, this.p);
+      flash();
+      await this.board.cascadeFx(this.p.times, this.p.hours, Math.round(CELL_POINTS * reward.multiplier));
+      sfx.burst();
+      const r = this.board.stage.getBoundingClientRect();
+      confetti(150, { x: r.left + r.width / 2, y: r.top + r.height * 0.45 });
+      const sub = reward.combo >= 2 ? `${reward.combo} IN A ROW · x${multLabel(reward.multiplier)}` : `+${reward.total} points`;
+      if (reward.combo >= 2) setTimeout(() => sfx.combo(reward.combo), 420);
+      await Promise.all([burst(reward.headline, reward.tone, { sub }), this.board.winFx(this.p.embers, this.p.times, this.p.hours)]);
       this.board.setAnswer(this.p.embers);
       this.startCountdown();
-      this.mode.onFinish(this.s);
+      this.mode.onFinish(this.s, reward);
       return;
     }
 
@@ -345,14 +361,23 @@ export class GameScreen {
     this.say(`${off} cells off. ${left} melts left.`);
     if (this.s.status === 'lost') {
       toast(`${off} cell${off === 1 ? '' : 's'} off. Out of melts.`);
-      await wait(1100);
+      const lostCombo = applyLoss();
+      await wait(900);
+      if (lostCombo >= 2) {
+        sfx.comboBreak();
+        await burst('STREAK LOST', 'red', { sub: `${lostCombo} in a row`, small: true, hold: 700 });
+      }
       sfx.lose();
       await this.board.lossFx(this.p.embers, this.p.target, this.p.times);
       this.setView('done');
       this.startCountdown();
-      this.mode.onFinish(this.s);
+      this.mode.onFinish(this.s, null);
     } else {
       toast(`${off} cell${off === 1 ? '' : 's'} off · ${left} melt${left === 1 ? '' : 's'} left`);
+      if (off <= 2) {
+        sfx.close();
+        void burst('SO CLOSE!', 'ice', { sub: `just ${off} cell${off === 1 ? '' : 's'} off`, small: true, hold: 550 });
+      }
     }
   }
 

@@ -6,6 +6,9 @@ import { share, shareText } from '../game/share';
 import { type Stats, liveStreak } from '../game/stats';
 import { loadGame, loadSettings, saveSettings } from '../game/storage';
 import { ICON } from './icons';
+import { type Reward, levelFor, xpForLevel } from '../game/rewards';
+import { burst, confetti } from '../fx/celebrate';
+import { sfx } from '../fx/sound';
 import { countUp, openSheet } from './sheet';
 import { toast } from './toast';
 
@@ -48,7 +51,13 @@ function statsRow(st: Stats, today: number): HTMLElement {
   return row;
 }
 
-export function openResult(s: GameState, label: string, st: Stats, today: number, opts: { onArchive: () => void; onLeaderboard: () => void }): void {
+export function openResult(
+  s: GameState,
+  label: string,
+  st: Stats,
+  today: number,
+  opts: { onArchive: () => void; onLeaderboard: () => void; reward?: Reward | null },
+): void {
   const won = s.status === 'won';
   const isDaily = s.number === today;
   const body = el(`<div class="result ${won ? 'is-won' : 'is-lost'}">
@@ -72,6 +81,7 @@ export function openResult(s: GameState, label: string, st: Stats, today: number
   body.querySelector('.result__sub')!.textContent = won
     ? `Puzzle #${s.number} · ${WEEKDAYS[weekday]}, ${label}. You found every ember.`
     : `Puzzle #${s.number} · ${WEEKDAYS[weekday]}, ${label}. The answer is on the board.`;
+  if (opts.reward) body.querySelector('.scorecard')!.after(rewardPanel(opts.reward));
   if (isDaily) body.insertBefore(statsRow(st, today), body.querySelector('.sheet-actions'));
   const cd = body.querySelector<HTMLElement>('.countdown b')!;
   const tick = () => (cd.textContent = isDaily ? fmtCountdown(msUntilLocalMidnight(new Date())) : '');
@@ -258,6 +268,7 @@ export function openLevelResult(
   s: GameState,
   level: number,
   stars: number,
+  reward: Reward | null,
   act: { next: (() => void) | null; retry: () => void; map: () => void },
 ): void {
   const won = s.status === 'won';
@@ -278,6 +289,7 @@ export function openLevelResult(
   body.querySelector('.result__sub')!.textContent = won
     ? `Score ${score(s)} (${s.probes.length} probe${s.probes.length === 1 ? '' : 's'}, ${s.attempts.length} melt${s.attempts.length === 1 ? '' : 's'}). ${stars < 3 ? 'Solve it in one melt with at most one probe for 3 stars.' : 'Perfect thaw.'}`
     : 'The answer is on the board. Give it another go.';
+  if (reward) body.querySelector('.result__sub')!.after(rewardPanel(reward));
   const sheet = openSheet('', body, { label: won ? 'Level cleared' : 'Level failed' });
   const wire = (a: string, fn: (() => void) | null) =>
     body.querySelectorAll(`[data-act="${a}"]`).forEach((b) =>
@@ -296,6 +308,7 @@ export function openEndlessResult(
   s: GameState,
   run: { solved: number; score: number; index: number },
   better: boolean | null,
+  reward: Reward | null,
   act: { next: () => void; home: () => void; board?: () => void },
 ): void {
   const won = s.status === 'won';
@@ -318,6 +331,7 @@ export function openEndlessResult(
   body.querySelector('.result__sub')!.textContent = won
     ? `Sculpture ${run.index} solved with score ${score(s)}. Keep the run going.`
     : `Out of melts on sculpture ${run.index + 1}. The answer is on the board.`;
+  if (reward) body.querySelector('.scorecard')!.after(rewardPanel(reward));
   const sheet = openSheet('', body, { label: won ? 'Sculpture solved' : 'Run over' });
   const wire = (a: string, fn?: () => void) =>
     body.querySelector(`[data-act="${a}"]`)?.addEventListener('click', async () => {
@@ -329,4 +343,100 @@ export function openEndlessResult(
   wire('board', act.board);
   if (!won) addSignupNudge(body, sheet.close);
   popIn(body);
+}
+
+// ---------- reward panel: count-up total, popping bonus chips, XP bar ----------
+
+function xpPct(xp: number): number {
+  const L = levelFor(xp);
+  const lo = xpForLevel(L);
+  const hi = xpForLevel(L + 1);
+  return (xp - lo) / (hi - lo);
+}
+
+export function rewardPanel(r: Reward): HTMLElement {
+  const mult = Number.isInteger(r.multiplier) ? String(r.multiplier) : r.multiplier.toFixed(1);
+  const p = el(`<div class="reward">
+    <div class="reward__top">
+      <div class="reward__total"><b class="reward__num">0</b><small>points</small></div>
+      ${r.combo >= 2 ? `<div class="reward__mult">${ICON.flame}<span>x${mult}</span><small>${r.combo} streak</small></div>` : ''}
+    </div>
+    <div class="reward__chips"></div>
+    <div class="xp">
+      <div class="xp__head"><span class="xp__lvl">Level ${r.levelBefore}</span><span class="xp__num mono">${r.xpAfter.toLocaleString()} XP</span></div>
+      <div class="xp__bar"><i style="--p:${xpPct(r.xpBefore).toFixed(3)}"></i></div>
+    </div>
+  </div>`);
+  const chips = p.querySelector('.reward__chips')!;
+  const all = [{ label: `${r.cells} cells thawed`, points: r.cellPoints, tone: 'fire' as const }, ...r.bonuses];
+  all.forEach((b) => {
+    const c = el(`<span class="rchip rchip--${b.tone}"><span></span><b>+${b.points}</b></span>`);
+    c.querySelector('span')!.textContent = b.label;
+    chips.appendChild(c);
+  });
+  const reduced = reducedMotion();
+  const num = p.querySelector<HTMLElement>('.reward__num')!;
+  const bar = p.querySelector<HTMLElement>('.xp__bar i')!;
+  const lvl = p.querySelector<HTMLElement>('.xp__lvl')!;
+  if (reduced) {
+    num.textContent = r.total.toLocaleString();
+    bar.style.setProperty('--p', xpPct(r.xpAfter).toFixed(3));
+    lvl.textContent = `Level ${r.levelAfter}`;
+    return p;
+  }
+  const chipEls = Array.from(chips.children) as HTMLElement[];
+  chipEls.forEach((c) => (c.style.opacity = '0'));
+  const start = 450;
+  chipEls.forEach((c, i) =>
+    setTimeout(() => {
+      c.style.opacity = '';
+      sfx.coin(i);
+      c.animate([{ transform: 'scale(.3) translateY(8px)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], {
+        duration: 380,
+        easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.3)',
+      });
+    }, start + i * 170),
+  );
+  const countStart = start + chipEls.length * 170;
+  setTimeout(() => {
+    const t0 = performance.now();
+    const ms = 900;
+    let lastTick = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms);
+      const e = 1 - Math.pow(1 - k, 3);
+      num.textContent = Math.round(r.total * e).toLocaleString();
+      if (now - lastTick > 55 && k < 1) {
+        sfx.tick();
+        lastTick = now;
+      }
+      if (k < 1) requestAnimationFrame(step);
+      else {
+        num.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.4)' });
+        fillXp();
+      }
+    };
+    requestAnimationFrame(step);
+  }, countStart);
+  const fillXp = () => {
+    const leveled = r.levelAfter > r.levelBefore;
+    const target = leveled ? 1 : xpPct(r.xpAfter);
+    bar.style.transition = 'transform 800ms cubic-bezier(0.22, 1, 0.36, 1)';
+    requestAnimationFrame(() => bar.style.setProperty('--p', target.toFixed(3)));
+    if (leveled)
+      setTimeout(() => {
+        lvl.textContent = `Level ${r.levelAfter}`;
+        bar.style.transition = 'none';
+        bar.style.setProperty('--p', '0');
+        requestAnimationFrame(() => {
+          bar.style.transition = 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)';
+          bar.style.setProperty('--p', xpPct(r.xpAfter).toFixed(3));
+        });
+        lvl.animate([{ transform: 'scale(1.5)', color: '#7cffb2' }, { transform: 'none' }], { duration: 600, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.4)' });
+        sfx.levelUp();
+        confetti(120);
+        void burst('LEVEL UP!', 'green', { sub: `Level ${r.levelAfter}`, hold: 900 });
+      }, 850);
+  };
+  return p;
 }

@@ -45,5 +45,23 @@ export interface Settings {
 }
 export const loadSettings = (): Settings => ({ reduced: null, muted: false, ...json<Partial<Settings>>('settings', {}) });
 export const saveSettings = (s: Settings): void => set('settings', JSON.stringify(s));
-export const isOnboarded = (): boolean => get('onboarded') === '1';
-export const setOnboarded = (): void => set('onboarded', '1');
+const INTRO_COOKIE = 'thaw_intro_seen';
+
+/** First-visit flag: a first-party cookie plus localStorage, so either one surviving counts. */
+export const isOnboarded = (): boolean => {
+  if (get('onboarded') === '1') return true;
+  try {
+    return document.cookie.split('; ').some((c) => c === `${INTRO_COOKIE}=1`);
+  } catch {
+    return false;
+  }
+};
+export const setOnboarded = (): void => {
+  set('onboarded', '1');
+  try {
+    const secure = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${INTRO_COOKIE}=1; Max-Age=31536000; Path=/; SameSite=Lax${secure}`;
+  } catch {
+    /* cookies disabled: localStorage still remembers */
+  }
+};

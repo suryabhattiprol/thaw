@@ -62,17 +62,28 @@ function mount(next: { root: HTMLElement; destroy(): void }): void {
   });
 }
 
+/** Where a first-time visitor was headed before the intro took over. */
+let afterIntro = '#/';
+
 function finishIntro(): void {
   setOnboarded();
-  if (location.hash === '#/' || location.hash === '') route();
-  else location.hash = '#/';
+  const dest = afterIntro === '#/intro' ? '#/' : afterIntro;
+  afterIntro = '#/';
+  if (location.hash === dest) route();
+  else location.hash = dest;
 }
 
 function route(): void {
   void closeSheet();
   const hash = location.hash || '#/';
   const t = today();
-  if (hash === '#/intro' || (!isOnboarded() && (hash === '#/' || hash === '#'))) return mount(new IntroScreen(finishIntro));
+  if (!isOnboarded() && hash !== '#/intro') {
+    // very first visit, on any page: show the intro, then continue to where they were going
+    afterIntro = hash === '#' ? '#/' : hash;
+    history.replaceState(null, '', '#/intro');
+    return mount(new IntroScreen(finishIntro));
+  }
+  if (hash === '#/intro') return mount(new IntroScreen(finishIntro));
   let m: RegExpExecArray | null;
   if (hash === '#/daily') return mount(new GameScreen(dailyMode(t)));
   if ((m = /^#\/(?:daily|p)\/(\d+)$/.exec(hash))) {

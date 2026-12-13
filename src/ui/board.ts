@@ -568,6 +568,46 @@ export class BoardView {
     await wait(900);
   }
 
+  /**
+   * Block Blast style payoff: every melted cell pops in turn with a bright glow, a rising chime
+   * and a floating +points label. Ordered by melt time so it ripples out from the embers.
+   */
+  async cascadeFx(times: ArrayLike<number>, hours: number, points: number): Promise<void> {
+    const order: number[] = [];
+    for (let i = 0; i < times.length; i++) if (this.board.hardness[i] !== 0 && times[i]! <= hours) order.push(i);
+    order.sort((a, b) => times[a]! - times[b]! || a - b);
+    const reduced = reducedMotion();
+    const step = reduced ? 0 : Math.max(28, Math.min(60, 1100 / Math.max(1, order.length)));
+    for (let k = 0; k < order.length; k++) {
+      const i = order[k]!;
+      const c = this.cells[i]!;
+      sfx.cascade(k, this.colFrac(i));
+      if (!reduced) {
+        c.root.classList.add('is-pop');
+        anim(c.root, [{ transform: 'scale(1)' }, { transform: 'scale(1.16)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 380, easing: EASE_OUT });
+        setTimeout(() => c.root.classList.remove('is-pop'), 520);
+        const p = this.center(i);
+        this.particles.sparks(p.x, p.y, 4, 0.7);
+        const f = document.createElement('div');
+        f.className = 'float-pts';
+        f.textContent = `+${points}`;
+        f.style.left = `${p.x}px`;
+        f.style.top = `${p.y}px`;
+        this.tray.appendChild(f);
+        f.animate(
+          [
+            { transform: 'translate(-50%, -50%) scale(.5)', opacity: 0 },
+            { transform: 'translate(-50%, -110%) scale(1.15)', opacity: 1, offset: 0.25 },
+            { transform: 'translate(-50%, -230%) scale(1)', opacity: 0 },
+          ],
+          { duration: 760, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
+        ).onfinish = () => f.remove();
+        await wait(step);
+      }
+    }
+    if (!reduced) await wait(260);
+  }
+
   async lossFx(answer: readonly number[], target: Mask, times: ArrayLike<number>): Promise<void> {
     this.tray.classList.add('is-frozen');
     this.setEmbers([], !reducedMotion());

@@ -6,6 +6,7 @@ import { getMe, onMe } from '../game/account';
 import { score } from '../game/game';
 import { clearedCount, loadBest, loadLevels, loadRun, totalStars, unlockedUpTo } from '../game/progress';
 import { liveStreak } from '../game/stats';
+import { getProgress, xpForLevel } from '../game/rewards';
 import { loadGame, loadStats } from '../game/storage';
 import { EASE_OUT, anim } from '../fx/motion';
 import { api } from '../net/api';
@@ -31,11 +32,6 @@ export function miniBoard(p: Puzzle, cls = 'mini-board'): HTMLElement {
     wrap.appendChild(t);
   }
   return wrap;
-}
-
-function greeting(): string {
-  const h = new Date().getHours();
-  return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
 
 export class HomeScreen {
@@ -71,11 +67,16 @@ export class HomeScreen {
     const { weekday } = dayForNumber(t);
 
     const hero = el(`<section class="hero">
-      <div class="hero__greet"></div>
       <h2 class="hero__title">A daily meltdown, <span>played in reverse.</span></h2>
+      <div class="hero__xp"></div>
       <div class="hero__cta"></div>
     </section>`);
-    hero.querySelector('.hero__greet')!.textContent = me ? `${greeting()}, ${me.username}` : `${greeting()}. Welcome to THAW.`;
+    const prog = getProgress();
+    const lo = xpForLevel(prog.level);
+    const pct = (prog.xp - lo) / (xpForLevel(prog.level + 1) - lo);
+    const xp = hero.querySelector('.hero__xp')!;
+    xp.innerHTML = `<span class="xp__badge">Lv ${prog.level}</span><div class="xp__bar"><i style="--p:${pct.toFixed(3)}"></i></div><span class="mono xp__amt">${prog.xp.toLocaleString()} XP</span>`;
+    if (prog.combo >= 2) xp.insertAdjacentHTML('beforeend', `<span class="chip chip--combo">${ICON.flame}<b>${prog.combo}</b><span>x${prog.multiplier}</span></span>`);
     const cta = hero.querySelector('.hero__cta')!;
     if (!me) {
       const b = el(`<button class="pill pill--warm">${ICON.user}<span>Sign up to save your scores</span></button>`);

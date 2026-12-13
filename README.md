@@ -18,10 +18,11 @@ Built for [Meltdown Hacks](https://meltdown-hacks.devpost.com/).
 
 ## Modes
 
-- **Interactive intro.** First visit walks you through heat, thick ice, rocks, working backwards, and one real practice puzzle, then lands on the home page.
+- **Interactive intro.** The very first visit (remembered with a first-party cookie and local storage, skippable) walks you through heat, thick ice, rocks, working backwards, and one real practice puzzle, then lands on the home page.
 - **Daily challenge.** One sculpture a day, the same for everyone, with streaks and an archive.
 - **50 levels.** Five chapters from Thin Ice (5x5, one ember) to Permafrost (7x7, three embers). Earn up to 3 stars per level: 3 for solving in one melt with at most one probe.
 - **Endless.** Back-to-back sculptures that keep getting harder. One frozen board ends the run.
+- **Rewards that pop.** Every solve ripples a bright cell-by-cell cascade with rising chimes and floating points, then a full-screen headline (FLAWLESS, PERFECT, CLUTCH) with confetti. Bonuses for a perfect melt, no probes and a quick thaw, a win-streak multiplier up to x3, and XP that levels you up with a fanfare.
 - **Leaderboards.** Today's daily (lowest score), total level stars, and longest endless run.
 - **Sign up with just a username.** No email or password: the device keeps a secret key, which you can copy to sign in on another device.
 

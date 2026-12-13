@@ -243,6 +243,43 @@ export const sfx = {
     [659.25, 587.33, 493.88, 392].forEach((f, i) => tone({ f, dur: 0.9, gain: 0.05, delay: i * 0.17, verb: 0.7 }));
     hiss({ filter: 'bandpass', f: 700, f2: 260, q: 0.6, dur: 1.6, gain: 0.05, attack: 0.4, verb: 0.4 });
   },
+  /** rising pentatonic chime: step 0, 1, 2 ... climbs the scale */
+  cascade(step: number, x?: number): void {
+    const scale = [0, 2, 4, 7, 9];
+    const note = scale[step % 5]! + 12 * Math.floor(step / 5);
+    const f = 523.25 * Math.pow(2, Math.min(note, 30) / 12);
+    tone({ f, dur: 0.22, gain: 0.045, type: 'triangle', verb: 0.35, pan: panOf(x) });
+    tone({ f: f * 2, dur: 0.12, gain: 0.015, verb: 0.3, pan: panOf(x) });
+  },
+  coin(i = 0): void {
+    tone({ f: 988 * Math.pow(1.12, i), dur: 0.08, gain: 0.05, type: 'square', delay: 0 });
+    tone({ f: 1319 * Math.pow(1.12, i), dur: 0.22, gain: 0.04, type: 'square', delay: 0.06 });
+  },
+  tick(): void {
+    tone({ f: 2200, dur: 0.025, gain: 0.018, type: 'square' });
+  },
+  burst(): void {
+    hiss({ filter: 'bandpass', f: 600, f2: 4000, q: 0.6, dur: 0.35, gain: 0.08, attack: 0.01 });
+    tone({ f: 130, f2: 65, dur: 0.3, gain: 0.25 });
+    [523.25, 783.99, 1046.5].forEach((f, i) => tone({ f, dur: 0.6, gain: 0.05, delay: 0.04 + i * 0.05, type: 'triangle', verb: 0.6 }));
+  },
+  levelUp(): void {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => tone({ f, dur: 0.5, gain: 0.06, delay: i * 0.07, type: 'square', verb: 0.5 }));
+    hiss({ filter: 'highpass', f: 5000, dur: 0.8, gain: 0.03, delay: 0.3, verb: 0.6 });
+  },
+  combo(n: number): void {
+    const f = 440 * Math.pow(1.122, Math.min(n, 10));
+    tone({ f, f2: f * 1.5, dur: 0.25, gain: 0.06, type: 'sawtooth', verb: 0.3 });
+    tone({ f: f * 1.5, dur: 0.4, gain: 0.04, delay: 0.08, type: 'triangle', verb: 0.5 });
+  },
+  comboBreak(): void {
+    hiss({ filter: 'highpass', f: 2500, f2: 800, dur: 0.4, gain: 0.08 });
+    [880, 740, 587, 440].forEach((f, i) => tone({ f, dur: 0.25, gain: 0.04, delay: i * 0.06, type: 'triangle', verb: 0.4 }));
+  },
+  close(): void {
+    tone({ f: 660, f2: 990, dur: 0.18, gain: 0.05, type: 'triangle', verb: 0.4 });
+    tone({ f: 990, dur: 0.3, gain: 0.03, delay: 0.1, verb: 0.5 });
+  },
   reveal(x?: number): void {
     tone({ f: 98, f2: 60, dur: 0.3, gain: 0.18, pan: panOf(x) });
     hiss({ filter: 'lowpass', f: 300, f2: 1500, dur: 0.3, gain: 0.08, pan: panOf(x) });

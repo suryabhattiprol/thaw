@@ -110,7 +110,7 @@ export class IntroScreen {
     this.root = el(`<main class="intro">
       <div class="intro__top">
         <div class="intro__dots" role="progressbar" aria-valuemin="1" aria-valuemax="${STEPS.length}"></div>
-        <button class="linkbtn" data-act="skip">Skip intro</button>
+        <button class="pill pill--skip" data-act="skip"><span>Skip intro</span>${ICON.back.replace('<svg', '<svg style="transform:scaleX(-1)"')}</button>
       </div>
       <div class="intro__stage"></div>
       <div class="intro__nav">
