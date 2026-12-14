@@ -189,9 +189,9 @@ export function generatePuzzle(number: number): Puzzle {
   return build({ mode: 'daily', number, weekday, profile: PROFILES[weekday]!, seed: (r) => hash32(number, r) });
 }
 
-export const LEVEL_COUNT = 50;
+export const LEVEL_COUNT = 200;
 
-/** Campaign level 1..50, easy to hard. */
+/** Campaign level 1..200, easy to hard across 10 towns. */
 export function generateLevel(level: number): Puzzle {
   const profile = levelProfile(level);
   return build({ mode: 'level', number: level, weekday: -1, profile, seed: (r) => hash32(hash32(0x1e7e1, level), r) });

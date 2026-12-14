@@ -6,6 +6,9 @@ import { type GameState, score } from '../game/game';
 import { type EndlessRun, clearedCount, finishRun, loadBest, loadLevels, recordLevel, saveRun, totalStars } from '../game/progress';
 import { recordDaily } from '../game/stats';
 import type { Reward } from '../game/rewards';
+import { LEVELS_PER_TOWN, TOWNS, stepInTown, townIndex } from '../engine/towns';
+import { burst, confetti } from '../fx/celebrate';
+import { sfx } from '../fx/sound';
 import { loadGame, loadGameKey, loadStats, saveGame, saveGameKey, saveStats } from '../game/storage';
 import type { ModeAdapter } from './game-screen';
 import { chipButton, nav, today } from './nav';
@@ -46,11 +49,16 @@ export function dailyMode(n: number): ModeAdapter {
 
 export function levelMode(level: number): ModeAdapter {
   const p = getLevel(level);
-  const key = `L${level}`;
+  const key = `L2-${level}`;
   let last: { stars: number; improved: boolean } | null = null;
+  const ti = townIndex(level);
+  const town = TOWNS[ti]!;
+  const nextTown = stepInTown(level) === LEVELS_PER_TOWN ? TOWNS[ti + 1] : undefined;
   const results = (s: GameState, reward: Reward | null = null) =>
     openLevelResult(s, level, last?.stars ?? loadLevels().stars[String(level)] ?? 0, reward, {
       next: level < LEVEL_COUNT ? () => nav.level(level + 1) : null,
+      nextLabel: nextTown ? `Travel to ${nextTown.name}` : 'Next level',
+      town: `${town.emoji} ${town.name} · level ${stepInTown(level)} of ${LEVELS_PER_TOWN}`,
       retry: () => {
         saveGameKey(key, null);
         nav.level(level);
@@ -62,18 +70,31 @@ export function levelMode(level: number): ModeAdapter {
     load: () => loadGameKey(key),
     save: (s) => saveGameKey(key, s),
     title: `Level ${level}`,
-    subtitle: `${p.board.size}×${p.board.size} · ${p.k} fire${p.k === 1 ? '' : 's'}`,
+    subtitle: `${town.emoji} ${town.name} · ${stepInTown(level)}/${LEVELS_PER_TOWN}`,
     leadChips: () => [chipButton('‹ Levels', nav.levels)],
     onFinish(s, reward) {
       if (s.status === 'won') {
+        const firstClear = !(loadLevels().stars[String(level)] ?? 0);
         last = recordLevel(level, score(s));
         const lv = loadLevels();
         void submit('levels', 'best', totalStars(lv), { cleared: clearedCount(lv) });
+        const first = ti * LEVELS_PER_TOWN + 1;
+        let townDone = true;
+        for (let L = first; L < first + LEVELS_PER_TOWN; L++) if (!lv.stars[String(L)]) townDone = false;
+        if (firstClear && townDone) {
+          // the whole town just got cleared: celebrate before the results
+          sfx.levelUp();
+          confetti(180);
+          void burst('TOWN COMPLETE!', 'gold', { sub: nextTown ? `${town.name} thawed · ${nextTown.name} unlocked` : `${town.name} thawed · journey complete`, hold: 1400 }).then(() =>
+            results(s, reward),
+          );
+          return;
+        }
       }
       results(s, reward);
     },
     onResults: (s) => results(s),
-    doneLabel: (s) => (s.status === 'won' ? (level < LEVEL_COUNT ? 'Next level' : 'All levels done') : 'Try again'),
+    doneLabel: (s) => (s.status === 'won' ? (level < LEVEL_COUNT ? (nextTown ? `Travel to ${nextTown.name}` : 'Next level') : 'Journey complete') : 'Try again'),
   };
 }
 

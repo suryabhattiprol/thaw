@@ -1083,3 +1083,9 @@
   background: radial-gradient(circle at 60% 40%, #fff2b0, #ff8a2a 45%, #d33a12);
   box-shadow: 0 0 8px rgba(255, 110, 40, 0.7);
 }
+.result__town {
+  margin: -2px 0 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--frost);
+}

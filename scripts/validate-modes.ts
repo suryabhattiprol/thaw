@@ -12,17 +12,19 @@ function check(p: Puzzle): string | null {
 }
 
 let fail = 0;
+let lmax = 0;
 let relaxed = 0;
 const rows: string[] = [];
-for (let L = 1; L <= 50; L++) {
+for (let L = 1; L <= 200; L++) {
   const t0 = performance.now();
   const p = generateLevel(L);
   const ms = performance.now() - t0;
+  lmax = Math.max(lmax, ms);
   const err = check(p);
   if (err) fail++;
   if (p.relaxed) relaxed++;
   const open = p.board.hardness.filter((h) => h !== 0).length;
-  if (L % 5 === 1 || err || p.relaxed) rows.push(`L${L}: ${p.board.size}x${p.board.size} k${p.k} h${p.hours} melted ${maskCount(p.target)}/${open} retries ${p.retries}${p.relaxed ? ' RELAXED' : ''} ${ms.toFixed(1)}ms ${err ?? ''}`);
+  if (L % 20 === 1 || L % 20 === 0 || err || p.relaxed) rows.push(`L${L}: ${p.board.size}x${p.board.size} k${p.k} h${p.hours} melted ${maskCount(p.target)}/${open} retries ${p.retries}${p.relaxed ? ' RELAXED' : ''} ${ms.toFixed(1)}ms ${err ?? ''}`);
 }
 let efail = 0;
 let erelax = 0;
@@ -37,5 +39,5 @@ for (const seed of [1, 42, 9999, 123456, 777]) {
   }
 }
 console.log(rows.join('\n'));
-console.log(`levels: ${50 - fail}/50 unique, relaxed ${relaxed}; endless: ${150 - efail}/150 unique, relaxed ${erelax}, max ${emax.toFixed(1)}ms`);
+console.log(`levels: ${200 - fail}/200 unique, relaxed ${relaxed}, max ${lmax.toFixed(1)}ms; endless: ${150 - efail}/150 unique, relaxed ${erelax}, max ${emax.toFixed(1)}ms`);
 process.exit(fail || efail ? 1 : 0);

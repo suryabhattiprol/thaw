@@ -355,7 +355,7 @@ export class IntroScreen {
       this.setDone(true);
       const modes = el(`<div class="finish">
         <div class="finish__row">${ICON.flame}<div><b>Daily challenge</b><span>One sculpture a day, the same for everyone. Keep your streak alive.</span></div></div>
-        <div class="finish__row">${ICON.grid}<div><b>50 levels</b><span>Start with one fire on a small board, finish on huge three-fire puzzles.</span></div></div>
+        <div class="finish__row">${ICON.grid}<div><b>200 levels, 10 towns</b><span>Journey from little Frostford to The Frozen Crown. Boards grow and fires multiply as you travel.</span></div></div>
         <div class="finish__row">${ICON.infinity}<div><b>Endless</b><span>Back-to-back sculptures that keep getting harder. How far can you go?</span></div></div>
         <div class="finish__row">${ICON.trophy}<div><b>Leaderboards</b><span>Pick a username and see how you stack up.</span></div></div>
       </div>`);

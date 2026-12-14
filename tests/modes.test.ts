@@ -7,11 +7,12 @@ describe('levels and endless', () => {
   it('ramps from small one-ember boards to large three-ember boards', () => {
     expect(generateLevel(1).board.size).toBe(5);
     expect(generateLevel(1).k).toBe(1);
-    expect(generateLevel(50).board.size).toBe(7);
-    expect(generateLevel(50).k).toBe(3);
+    expect(generateLevel(200).board.size).toBe(7);
+    expect(generateLevel(200).k).toBe(3);
+    expect(generateLevel(41).k).toBe(2);
   });
   it('every level has exactly one solution', () => {
-    for (const L of [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50]) {
+    for (const L of [1, 10, 20, 21, 40, 41, 60, 80, 100, 101, 120, 121, 140, 160, 180, 200]) {
       const p = generateLevel(L);
       const solo = soloMasks(p.board, p.hours, allDistanceMaps(p.board));
       expect(solve(p.board, solo, p.k, p.target, 3).count).toBe(1);

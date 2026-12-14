@@ -13,7 +13,8 @@ export function starsFor(score: number): number {
   return score <= 2 ? 3 : score <= 4 ? 2 : 1;
 }
 
-export const loadLevels = (): LevelProgress => getJSON<LevelProgress>('levels', { stars: {} });
+// v2: the 200-level town journey replaced the original 50 levels, so progress starts fresh
+export const loadLevels = (): LevelProgress => getJSON<LevelProgress>('levels:v2', { stars: {} });
 
 export function recordLevel(level: number, score: number): { stars: number; improved: boolean; progress: LevelProgress } {
   const p = loadLevels();
@@ -21,7 +22,7 @@ export function recordLevel(level: number, score: number): { stars: number; impr
   const prev = p.stars[String(level)] ?? 0;
   const improved = stars > prev;
   if (improved) p.stars[String(level)] = stars;
-  setJSON('levels', p);
+  setJSON('levels:v2', p);
   return { stars, improved, progress: p };
 }
 

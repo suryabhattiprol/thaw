@@ -6,6 +6,7 @@ import { getMe, onMe } from '../game/account';
 import { score } from '../game/game';
 import { clearedCount, loadBest, loadLevels, loadRun, totalStars, unlockedUpTo } from '../game/progress';
 import { liveStreak } from '../game/stats';
+import { LEVELS_PER_TOWN, TOWNS, stepInTown, townIndex } from '../engine/towns';
 import { getProgress, xpForLevel } from '../game/rewards';
 import { loadGame, loadStats } from '../game/storage';
 import { EASE_OUT, anim } from '../fx/motion';
@@ -121,16 +122,22 @@ export class HomeScreen {
     daily.querySelector('[data-act="past"]')!.addEventListener('click', () => openArchive(t, t, (n) => nav.daily(n)));
     daily.querySelector('[data-act="stats"]')!.addEventListener('click', () => openStats(loadStats(), t));
 
-    // levels
+    // levels: the town journey
     const stars = totalStars(lv);
+    const ti = townIndex(nextLevel);
+    const town = TOWNS[ti]!;
+    const step = stepInTown(nextLevel);
     const levels = el(`<article class="card card--levels">
-      <div class="card__kicker">${ICON.grid}<span>Levels</span></div>
-      <h3>${clearedCount(lv)} <small>of ${LEVEL_COUNT} cleared</small></h3>
-      <div class="meter" role="img" aria-label="${stars} of 150 stars"><i style="--p:${(stars / 150).toFixed(3)}"></i></div>
-      <p class="card__text"><span class="star is-on">${ICON.star}</span> ${stars} / 150 stars. Starts with one fire on a small board.</p>
-      <div class="card__actions"><button class="btn" data-act="go">${allClear ? 'Replay levels' : `Continue · Level ${nextLevel}`}</button></div>
+      <div class="card__kicker">${ICON.grid}<span>Journey · town ${ti + 1} of ${TOWNS.length}</span></div>
+      <h3 class="card__town"><span class="card__town-emoji">${town.emoji}</span><span class="card__town-name"></span></h3>
+      <div class="meter" role="img" aria-label="${step - 1} of ${LEVELS_PER_TOWN} levels in this town"><i style="--p:${((step - 1) / LEVELS_PER_TOWN).toFixed(3)}"></i></div>
+      <p class="card__text">Level ${step} of ${LEVELS_PER_TOWN} here · ${clearedCount(lv)} of ${LEVEL_COUNT} overall · <span class="star is-on">${ICON.star}</span> ${stars}</p>
+      <div class="card__actions"><button class="btn" data-act="go">${allClear ? 'Replay the journey' : `Continue · Level ${nextLevel}`}</button><button class="linkbtn" data-act="map">Open journey map</button></div>
     </article>`);
+    levels.style.setProperty('--tc', town.color);
+    levels.querySelector('.card__town-name')!.textContent = town.name;
     levels.querySelector('[data-act="go"]')!.addEventListener('click', () => (allClear ? nav.levels() : nav.level(nextLevel)));
+    levels.querySelector('[data-act="map"]')!.addEventListener('click', nav.levels);
     levels.querySelector('h3')!.addEventListener('click', nav.levels);
 
     // endless

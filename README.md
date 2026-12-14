@@ -21,7 +21,7 @@ Built for [Meltdown Hacks](https://meltdown-hacks.devpost.com/).
 
 - **Interactive intro.** The very first visit (remembered with a first-party cookie and local storage, skippable) walks you through heat, thick ice, rocks, working backwards, and one real practice puzzle, then lands on the home page.
 - **Daily challenge.** One sculpture a day, the same for everyone, with streaks and an archive.
-- **50 levels.** Five chapters from Thin Ice (5x5, one ember) to Permafrost (7x7, three embers). Earn up to 3 stars per level: 3 for solving in one melt with at most one probe.
+- **The Journey: 200 levels across 10 towns.** Travel a winding map from Frostford (5x5, one fire) through Snowmere, Icicle Bay, Pinecrest, Glacier Point, Northwind, Aurora Hollow, Polaris and Permafrost Keep to The Frozen Crown (7x7, three fires, six-hour burns). Each town has 20 levels that ramp up, a finale level, and a town-complete celebration that unlocks the next town. Earn up to 3 stars per level: 3 for solving on the first test with at most one clue.
 - **Endless.** Back-to-back sculptures that keep getting harder. One frozen board ends the run.
 - **Rewards that pop.** Every solve ripples a bright cell-by-cell cascade with rising chimes and floating points, then a full-screen headline (FLAWLESS, PERFECT, CLUTCH) with confetti. Bonuses for a perfect melt, no probes and a quick thaw, a win-streak multiplier up to x3, and XP that levels you up with a fanfare.
 - **Leaderboards.** Today's daily (lowest score), total level stars, and longest endless run.

@@ -270,7 +270,7 @@ export function openLevelResult(
   level: number,
   stars: number,
   reward: Reward | null,
-  act: { next: (() => void) | null; retry: () => void; map: () => void },
+  act: { next: (() => void) | null; nextLabel?: string; town?: string; retry: () => void; map: () => void },
 ): void {
   const won = s.status === 'won';
   const body = el(`<div class="result ${won ? 'is-won' : 'is-lost'}">
@@ -279,17 +279,24 @@ export function openLevelResult(
     ${won ? `<div class="stars">${starsHtml(stars)}</div>` : ''}
     <p class="result__sub"></p>
     <div class="sheet-actions">
-      ${won && act.next ? `<button class="btn btn-primary" data-act="next">${ICON.play}<span>Next level</span></button>` : ''}
+      ${won && act.next ? `<button class="btn btn-primary" data-act="next">${ICON.play}<span class="next-label"></span></button>` : ''}
       ${!won ? `<button class="btn btn-primary" data-act="retry">${ICON.undo}<span>Try again</span></button>` : ''}
       <div class="sheet-actions__row">
         ${won ? `<button class="btn" data-act="retry">${ICON.undo}<span>Replay</span></button>` : ''}
-        <button class="btn" data-act="map">${ICON.grid}<span>All levels</span></button>
+        <button class="btn" data-act="map">${ICON.grid}<span>Journey map</span></button>
       </div>
     </div>
   </div>`);
   body.querySelector('.result__sub')!.textContent = won
     ? `Score ${score(s)} (${s.probes.length} clue${s.probes.length === 1 ? '' : 's'}, ${s.attempts.length} test${s.attempts.length === 1 ? '' : 's'}). ${stars < 3 ? 'Solve it on the first test with at most one clue for 3 stars.' : 'Perfect thaw.'}`
     : 'You used all 4 tests. The hidden fires are shown on the board. Try again.';
+  const nl = body.querySelector('.next-label');
+  if (nl) nl.textContent = act.nextLabel ?? 'Next level';
+  if (act.town) {
+    const t = el(`<div class="result__town"></div>`);
+    t.textContent = act.town;
+    body.querySelector('h3')!.before(t);
+  }
   if (reward) body.querySelector('.result__sub')!.after(rewardPanel(reward));
   const sheet = openSheet('', body, { label: won ? 'Level cleared' : 'Level failed' });
   const wire = (a: string, fn: (() => void) | null) =>

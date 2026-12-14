@@ -154,7 +154,7 @@ export function openProfile(): void {
       <div class="stat"><b>${totalStars(lv)}</b><span>Stars</span></div>
       <div class="stat"><b>${best.solved}</b><span>Endless best</span></div>
     </div>
-    <p class="profile__levels">${clearedCount(lv)} of 50 levels cleared</p>
+    <p class="profile__levels">${clearedCount(lv)} of 200 levels cleared</p>
     <div class="keybox">
       <div class="keybox__head">${ICON.key}<span>Device key</span></div>
       <p>Anyone with this key can use your account. Copy it to play on another device.</p>
