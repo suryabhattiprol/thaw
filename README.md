@@ -6,7 +6,7 @@
 
 Built for [Meltdown Hacks](https://meltdown-hacks.devpost.com/).
 
-**Demo video (2 min):** https://github.com/suryabhattiprol/thaw/releases/download/demo-video/thaw-demo.mp4 · **Screenshots:** [`media/screenshots`](media/screenshots)
+**Demo video (1.5 min):** https://github.com/suryabhattiprol/thaw/releases/download/demo-video/thaw-demo.mp4 · **Screenshots:** [`media/screenshots`](media/screenshots)
 
 ## How to play
 
