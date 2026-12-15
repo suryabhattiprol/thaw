@@ -6,10 +6,13 @@
  * road, particles, snow, level nodes, locks and input.
  */
 import { mulberry32 } from '../../engine/rng';
-import { LEVEL_COUNT } from '../../engine/generate';
-import { LEVELS_PER_TOWN, TOWNS, firstLevelOf } from '../../engine/towns';
+import { LEVEL_COUNT, getLevel } from '../../engine/generate';
+import { LEVELS_PER_TOWN, TOWNS, firstLevelOf, stepInTown, townIndex } from '../../engine/towns';
 import { clearedCount, loadLevels, totalStars, unlockedUpTo } from '../../game/progress';
 import { sfx } from '../../fx/sound';
+import { loadGameKey } from '../../game/storage';
+import { ICON } from '../icons';
+import { starsHtml } from '../sheets';
 import { chipButton, nav } from '../nav';
 import { toast } from '../toast';
 import { SCENES } from './towns';
@@ -204,6 +207,13 @@ class TownCtx implements TownApi {
   }
 }
 
+// ---------------------------------------------------------------- focus handoff
+let focusNext: { level: number; unlocked: boolean } | null = null;
+/** Ask the next journey map to select a level; with unlocked, it plays the unlock animation into it. */
+export function journeyFocus(level: number, unlocked = false): void {
+  focusNext = { level: Math.max(1, Math.min(LEVEL_COUNT, level)), unlocked };
+}
+
 // ---------------------------------------------------------------- screen
 const el = (html: string): HTMLElement => {
   const d = document.createElement('div');
@@ -243,6 +253,14 @@ export class JourneyScreen {
   private stars: Record<string, number>;
   private open: number;
   private bannerTown = -1;
+  /** selected level shown in the sidebar */
+  private sel = 1;
+  /** the open level as currently drawn (lags behind this.open during the unlock animation) */
+  private shownOpen = 1;
+  private unlock: { from: number; to: number; t0: number; done: boolean } | null = null;
+  private popAt = -10;
+  private veilFade = new Map<number, number>();
+  private side!: HTMLElement;
   private banner: HTMLElement;
   private pips: HTMLElement[] = [];
   private ro: ResizeObserver;
@@ -255,6 +273,17 @@ export class JourneyScreen {
     const lv = loadLevels();
     this.stars = lv.stars;
     this.open = unlockedUpTo(lv);
+    this.shownOpen = this.open;
+    this.sel = this.open;
+    const f = focusNext;
+    focusNext = null;
+    if (f) {
+      this.sel = Math.min(f.level, this.open);
+      if (f.unlocked && f.level === this.open && f.level > 1) {
+        this.shownOpen = f.level - 1;
+        this.unlock = { from: f.level - 1, to: f.level, t0: -1, done: false };
+      }
+    }
     this.root = el(`<main class="jr">
       <canvas class="jr__canvas" aria-label="Level map. Drag or use the arrows to travel, tap a level to play."></canvas>
       <div class="jr__top">
@@ -264,6 +293,7 @@ export class JourneyScreen {
       <div class="jr__pips"></div>
       <button class="jr__arrow jr__arrow--l" aria-label="Previous town">‹</button>
       <button class="jr__arrow jr__arrow--r" aria-label="Next town">›</button>
+      <aside class="jr__side" aria-live="polite"></aside>
     </main>`);
     this.root.querySelector('.jr__top')!.prepend(chipButton('‹ Home', nav.home));
     this.banner = this.root.querySelector('.jr__banner')!;
@@ -282,6 +312,8 @@ export class JourneyScreen {
     });
     this.root.querySelector('.jr__arrow--l')!.addEventListener('click', () => this.stepTown(-1));
     this.root.querySelector('.jr__arrow--r')!.addEventListener('click', () => this.stepTown(1));
+    this.side = this.root.querySelector('.jr__side')!;
+    this.renderSide();
 
     this.canvas = this.root.querySelector('canvas')!;
     this.g = this.canvas.getContext('2d', { alpha: false })!;
@@ -324,10 +356,15 @@ export class JourneyScreen {
 
     requestAnimationFrame(() => {
       this.resize();
-      const nodeX = NODE_PTS[Math.min(this.open, LEVEL_COUNT) - 1]!.x;
-      const target = nodeX - this.viewW() * 0.45;
-      this.camX = this.clampCam(target - Math.min(600, this.viewW() * 0.4));
-      this.glide(target);
+      if (this.unlock) {
+        const a = NODE_PTS[this.unlock.from - 1]!.x;
+        const b = NODE_PTS[this.unlock.to - 1]!.x;
+        this.camX = this.clampCam(this.focusCam((a + b) / 2));
+      } else {
+        const target = this.focusCam(NODE_PTS[this.sel - 1]!.x);
+        this.camX = this.clampCam(target - Math.min(600, this.viewW() * 0.4));
+        this.glide(target);
+      }
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.frame);
     });
@@ -368,13 +405,14 @@ export class JourneyScreen {
     this.vw = Math.max(1, r.width);
     this.vh = Math.max(1, r.height);
     // about one town across: zoom until the ground fills the height, but never past 80% of a town
-    let s = Math.max(this.vw / TW, Math.min(this.vh / WH, this.vw / (TW * 0.8)));
-    if (WH * s > this.vh) s = this.vh / WH;
+    const vh = this.vh - this.bottomReserve();
+    let s = Math.max(this.vw / TW, Math.min(vh / WH, this.vw / (TW * 0.8)));
+    if (WH * s > vh) s = vh / WH;
     // phones in portrait: zoom in so the land fills most of the height instead of a thin strip
-    if (this.vw < 700) s = Math.min((this.vh * 0.78) / WH, 1.05);
-    else if (s < 0.62) s = Math.min(0.62, this.vh / WH);
+    if (this.vw < 700) s = Math.min((vh * 0.84) / WH, 1.05);
+    else if (s < 0.62) s = Math.min(0.62, vh / WH);
     this.s = s;
-    this.offY = Math.max(0, this.vh - WH * s);
+    this.offY = Math.max(0, vh - WH * s);
     this.dpr = Math.min(window.devicePixelRatio || 1, this.vw > 1400 ? 1.25 : 1.6);
     this.canvas.width = Math.round(this.vw * this.dpr);
     this.canvas.height = Math.round(this.vh * this.dpr);
@@ -454,8 +492,72 @@ export class JourneyScreen {
       toast(`Clear level ${this.open} to unlock more`);
       return;
     }
+    if (L === this.sel && !this.unlock) return this.play();
+    this.select(L);
+  }
+
+  // ---------------------------------------------------------------- selection and sidebar
+  private isMobile(): boolean {
+    return this.vw < 700;
+  }
+  private bottomReserve(): number {
+    return this.isMobile() ? 132 : 0;
+  }
+  /** CSS px of the map covered by the sidebar on the right */
+  private sideCover(): number {
+    return this.isMobile() ? 0 : 330;
+  }
+  /** camera x that puts world x in the middle of the uncovered part of the screen */
+  private focusCam(x: number): number {
+    return x - (this.vw - this.sideCover()) / 2 / this.s;
+  }
+  private select(L: number, glide = true): void {
+    if (L < 1 || L > this.open) return;
     sfx.tap();
-    nav.level(L);
+    this.sel = L;
+    this.renderSide();
+    if (glide) {
+      const x = NODE_PTS[L - 1]!.x;
+      const left = this.camX + 80 / this.s;
+      const right = this.camX + (this.vw - this.sideCover() - 80) / this.s;
+      if (x < left || x > right) this.glide(this.focusCam(x));
+    }
+  }
+  private play(): void {
+    if (this.sel > this.open) return;
+    sfx.tap();
+    nav.level(this.sel);
+  }
+  private renderSide(): void {
+    const L = this.sel;
+    const ti = townIndex(L);
+    const town = TOWNS[ti]!;
+    const step = stepInTown(L);
+    const st = this.stars[String(L)] ?? 0;
+    const locked = L > this.shownOpen;
+    const p = getLevel(L);
+    const inProgress = !st && !!loadGameKey(`L2-${L}`)?.attempts.length;
+    const finale = step === LEVELS_PER_TOWN;
+    const status = locked ? 'Unlocking…' : st ? `Best: ${st} star${st === 1 ? '' : 's'}` : inProgress ? 'In progress' : 'Not cleared yet';
+    this.side.style.setProperty('--tc', town.color);
+    this.side.innerHTML = `
+      <div class="jr__side-town"><span>${town.emoji}</span><small>Town ${ti + 1} · ${step} of ${LEVELS_PER_TOWN}</small></div>
+      <div class="jr__side-head">
+        <button class="jr__side-step" data-step="-1" aria-label="Previous level" ${L <= 1 ? 'disabled' : ''}>‹</button>
+        <div class="jr__side-level"><small>${finale ? 'Town finale' : 'Level'}</small><b>${L}</b></div>
+        <button class="jr__side-step" data-step="1" aria-label="Next level" ${L >= this.open ? 'disabled' : ''}>›</button>
+      </div>
+      <div class="jr__side-stars">${starsHtml(st)}</div>
+      <p class="jr__side-status"></p>
+      <ul class="jr__side-facts">
+        <li><b>${p.board.size}×${p.board.size}</b><span>ice</span></li>
+        <li><b>${p.k}</b><span>hidden fire${p.k === 1 ? '' : 's'}</span></li>
+        <li><b>${p.hours}h</b><span>burn</span></li>
+      </ul>
+      <button class="btn btn-primary jr__play" ${locked ? 'disabled' : ''}>${ICON.play}<span>${st ? 'Play again' : inProgress ? 'Continue' : 'Play'}</span></button>`;
+    this.side.querySelector('.jr__side-status')!.textContent = `${town.name} · ${status}`;
+    this.side.querySelector('.jr__play')!.addEventListener('click', () => this.play());
+    this.side.querySelectorAll<HTMLButtonElement>('.jr__side-step').forEach((b) => b.addEventListener('click', () => this.select(this.sel + Number(b.dataset.step))));
   }
   private townCleared(ti: number): boolean {
     const first = firstLevelOf(ti);
@@ -471,6 +573,7 @@ export class JourneyScreen {
     this.t += dt;
     const t = this.t;
     this.wind = Math.sin(t * 0.13) * 0.6 + Math.sin(t * 0.37 + 1) * 0.3;
+    this.stepUnlock(t);
 
     // camera
     if (this.glideTo !== null) {
@@ -515,6 +618,34 @@ export class JourneyScreen {
     this.updateBanner(cx);
   };
 
+  /** After a win: the progress light runs to the next level, its lock shatters and it becomes the one to play. */
+  private stepUnlock(t: number): void {
+    const u = this.unlock;
+    if (!u) return;
+    if (u.t0 < 0) u.t0 = t + 0.45;
+    const e = t - u.t0;
+    if (!u.done && e >= 1.1) {
+      u.done = true;
+      this.shownOpen = u.to;
+      this.popAt = t;
+      const n = NODE_PTS[u.to - 1]!;
+      for (let i = 0; i < 46; i++) {
+        const a = (i / 46) * TAU;
+        const sp = 90 + Math.random() * 140;
+        this.emit({ x: n.x, y: n.y - 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, max: 0.7 + Math.random() * 0.5, r: 2 + Math.random() * 2.5, grow: -2, color: i % 3 ? '210,240,255' : '255,214,102', g: 260, kind: i % 3 ? 'flake' : 'glow' });
+      }
+      const tiTo = townIndex(u.to);
+      if (tiTo !== townIndex(u.from)) this.veilFade.set(tiTo, t);
+      sfx.levelUp();
+      this.sel = u.to;
+      this.renderSide();
+      this.side.animate([{ transform: 'scale(.96)', filter: 'brightness(1.4)' }, { transform: 'none', filter: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+      this.side.querySelector('.jr__play')?.classList.add('is-ready');
+      this.bannerTown = -1;
+    }
+    if (e >= 1.8) this.unlock = null;
+  }
+
   private updateBanner(cx: number): void {
     const ti = Math.max(0, Math.min(NT - 1, Math.floor(cx / TW)));
     if (ti === this.bannerTown) return;
@@ -528,7 +659,7 @@ export class JourneyScreen {
       st += s;
       if (s) cl++;
     }
-    const locked = first > this.open;
+    const locked = first > this.shownOpen;
     this.banner.style.setProperty('--tc', town.color);
     this.banner.innerHTML = `<span class="jr__emoji">${town.emoji}</span><div><small>Town ${ti + 1} · Levels ${first}–${first + LEVELS_PER_TOWN - 1}</small><b></b><p></p></div><span class="jr__count">${locked ? '🔒' : `★ ${st}<i>/${LEVELS_PER_TOWN * 3}</i>`}</span>`;
     this.banner.querySelector('b')!.textContent = town.name;
@@ -696,7 +827,7 @@ export class JourneyScreen {
 
     // ground per town, with blended seams
     const groundTop = HORIZON;
-    const groundH = WH - HORIZON + 4;
+    const groundH = WH - HORIZON + 400;
     this.worldTf();
     for (let ti = tiA; ti <= tiB; ti++) {
       const sc = SCENES[ti]!;
@@ -785,8 +916,16 @@ export class JourneyScreen {
 
     // locked town veils
     for (let ti = tiA; ti <= tiB; ti++) {
-      if (firstLevelOf(ti) <= this.open) continue;
+      // unlocked towns have no veil, except while one fades out right after being unlocked
+      let va = 1;
+      if (firstLevelOf(ti) <= this.shownOpen) {
+        const fadeAt = this.veilFade.get(ti);
+        if (fadeAt === undefined) continue;
+        va = 1 - Math.min(1, (t - fadeAt) / 0.9);
+        if (va <= 0) continue;
+      }
       this.worldTf();
+      g.globalAlpha = va;
       const x0 = ti * TW;
       const gr = g.createLinearGradient(x0 - 120, 0, x0 + 160, 0);
       gr.addColorStop(0, 'rgba(232,244,255,0)');
@@ -804,6 +943,7 @@ export class JourneyScreen {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(`🔒  Clear ${TOWNS[ti - 1]?.name ?? ''} to travel here`, bx, by + 1);
+      g.globalAlpha = 1;
     }
 
     // falling snow (screen space)
@@ -868,7 +1008,15 @@ export class JourneyScreen {
       g.restore();
     }
     // progress light from level 1 to the next open level
-    const dProg = NODE_D[Math.min(this.open, LEVEL_COUNT) - 1]!;
+    let dProg = NODE_D[Math.min(this.shownOpen, LEVEL_COUNT) - 1]!;
+    const u = this.unlock;
+    let head = false;
+    if (u && !u.done) {
+      const k = Math.max(0, Math.min(1, (t - Math.max(0, u.t0)) / 1.1));
+      const ease = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      dProg = NODE_D[u.from - 1]! + (NODE_D[u.to - 1]! - NODE_D[u.from - 1]!) * (u.t0 < 0 ? 0 : ease);
+      head = u.t0 >= 0;
+    }
     if (dProg > 0) {
       let j1 = i1;
       while (j1 > i0 && RL[j1]! > dProg) j1--;
@@ -885,6 +1033,17 @@ export class JourneyScreen {
         g.setLineDash([]);
         g.lineDashOffset = 0;
       }
+      if (head) {
+        const hp = roadAtGlobal(dProg);
+        const rg = g.createRadialGradient(hp.x, hp.y, 1, hp.x, hp.y, 30);
+        rg.addColorStop(0, 'rgba(255,240,180,.95)');
+        rg.addColorStop(1, 'rgba(255,214,102,0)');
+        g.fillStyle = rg;
+        g.beginPath();
+        g.arc(hp.x, hp.y, 30, 0, TAU);
+        g.fill();
+        sparkle(g, hp.x, hp.y, 7, 1, '255,255,255');
+      }
     }
   }
 
@@ -895,10 +1054,13 @@ export class JourneyScreen {
     const ti = Math.floor(i / NODES_PER_TOWN);
     const town = TOWNS[ti]!;
     const s = this.stars[String(L)] ?? 0;
-    const locked = L > this.open;
-    const current = L === this.open && !s;
+    const locked = L > this.shownOpen;
+    const current = L === this.shownOpen && !s;
+    const selected = L === this.sel && !locked;
+    const pe = t - this.popAt;
+    const pop = L === this.shownOpen && pe < 0.7 ? 1 + Math.sin(Math.min(1, pe / 0.7) * Math.PI) * 0.45 * (1 - pe / 0.7) : 1;
     const finale = i % NODES_PER_TOWN === NODES_PER_TOWN - 1;
-    const R = finale ? 25 : 19;
+    const R = (finale ? 25 : 19) * pop;
     const bob = current ? Math.abs(Math.sin(t * 3.2)) * -9 : 0;
     const x = p.x;
     const y = p.y - 8 + bob;
@@ -909,6 +1071,29 @@ export class JourneyScreen {
     g.ellipse(x, p.y + 10, R * (current ? 0.85 + bob / 60 : 1), R * 0.32, 0, 0, TAU);
     g.fill();
 
+    if (L === this.shownOpen && pe < 0.9) {
+      const k = pe / 0.9;
+      g.strokeStyle = `rgba(255,236,160,${(1 - k).toFixed(2)})`;
+      g.lineWidth = 6 * (1 - k) + 1;
+      g.beginPath();
+      g.arc(x, y, R + k * 70, 0, TAU);
+      g.stroke();
+    }
+    if (selected) {
+      g.fillStyle = 'rgba(255,255,255,.35)';
+      g.beginPath();
+      g.ellipse(x, p.y + 9, R + 14, (R + 14) * 0.36, 0, 0, TAU);
+      g.fill();
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 3;
+      g.setLineDash([6, 6]);
+      g.lineDashOffset = -t * 14;
+      g.beginPath();
+      g.arc(x, y, R + 8, 0, TAU);
+      g.stroke();
+      g.setLineDash([]);
+      g.lineDashOffset = 0;
+    }
     if (current) {
       for (let k = 0; k < 2; k++) {
         const u = (t * 0.9 + k * 0.5) % 1;

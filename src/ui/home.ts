@@ -132,11 +132,10 @@ export class HomeScreen {
       <h3 class="card__town"><span class="card__town-emoji">${town.emoji}</span><span class="card__town-name"></span></h3>
       <div class="meter" role="img" aria-label="${step - 1} of ${LEVELS_PER_TOWN} levels in this town"><i style="--p:${((step - 1) / LEVELS_PER_TOWN).toFixed(3)}"></i></div>
       <p class="card__text">Level ${step} of ${LEVELS_PER_TOWN} here · ${clearedCount(lv)} of ${LEVEL_COUNT} overall · <span class="star is-on">${ICON.star}</span> ${stars}</p>
-      <div class="card__actions"><button class="btn" data-act="go">${allClear ? 'Replay the journey' : `Continue · Level ${nextLevel}`}</button><button class="linkbtn" data-act="map">Open journey map</button></div>
+      <div class="card__actions"><button class="btn btn-primary btn-map" data-act="map">${ICON.map}<span>Open journey map</span></button><small class="card__next">${allClear ? 'Every town thawed. Replay any level from the map.' : `Next up: level ${nextLevel}`}</small></div>
     </article>`);
     levels.style.setProperty('--tc', town.color);
     levels.querySelector('.card__town-name')!.textContent = town.name;
-    levels.querySelector('[data-act="go"]')!.addEventListener('click', () => (allClear ? nav.levels() : nav.level(nextLevel)));
     levels.querySelector('[data-act="map"]')!.addEventListener('click', nav.levels);
     levels.querySelector('h3')!.addEventListener('click', nav.levels);
 

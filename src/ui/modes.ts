@@ -12,6 +12,7 @@ import { sfx } from '../fx/sound';
 import { loadGame, loadGameKey, loadStats, saveGame, saveGameKey, saveStats } from '../game/storage';
 import type { ModeAdapter } from './game-screen';
 import { chipButton, nav, today } from './nav';
+import { journeyFocus } from './journey/journey';
 import { openArchive, openEndlessResult, openLevelResult, openResult } from './sheets';
 
 const homeChip = () => chipButton('‹ Home', nav.home);
@@ -51,19 +52,25 @@ export function levelMode(level: number): ModeAdapter {
   const p = getLevel(level);
   const key = `L2-${level}`;
   let last: { stars: number; improved: boolean } | null = null;
+  /** true once this play cleared the level for the first time and so opened the next one */
+  let unlockedNext = false;
+  const toMap = (L: number, unlocked = false) => {
+    journeyFocus(L, unlocked);
+    nav.levels();
+  };
   const ti = townIndex(level);
   const town = TOWNS[ti]!;
   const nextTown = stepInTown(level) === LEVELS_PER_TOWN ? TOWNS[ti + 1] : undefined;
   const results = (s: GameState, reward: Reward | null = null) =>
     openLevelResult(s, level, last?.stars ?? loadLevels().stars[String(level)] ?? 0, reward, {
-      next: level < LEVEL_COUNT ? () => nav.level(level + 1) : null,
-      nextLabel: nextTown ? `Travel to ${nextTown.name}` : 'Next level',
+      next: level < LEVEL_COUNT ? () => toMap(level + 1, unlockedNext) : null,
+      nextLabel: nextTown ? `Travel to ${nextTown.name}` : unlockedNext ? `Unlock level ${level + 1}` : `Next: level ${level + 1}`,
       town: `${town.emoji} ${town.name} · level ${stepInTown(level)} of ${LEVELS_PER_TOWN}`,
       retry: () => {
         saveGameKey(key, null);
         nav.level(level);
       },
-      map: nav.levels,
+      map: () => toMap(s.status === 'won' && level < LEVEL_COUNT ? level + 1 : level, s.status === 'won' && unlockedNext),
     });
   return {
     puzzle: p,
@@ -71,10 +78,11 @@ export function levelMode(level: number): ModeAdapter {
     save: (s) => saveGameKey(key, s),
     title: `Level ${level}`,
     subtitle: `${town.emoji} ${town.name} · ${stepInTown(level)}/${LEVELS_PER_TOWN}`,
-    leadChips: () => [chipButton('‹ Levels', nav.levels)],
+    leadChips: () => [chipButton('‹ Map', () => toMap(level))],
     onFinish(s, reward) {
       if (s.status === 'won') {
         const firstClear = !(loadLevels().stars[String(level)] ?? 0);
+        unlockedNext = firstClear && level < LEVEL_COUNT;
         last = recordLevel(level, score(s));
         const lv = loadLevels();
         void submit('levels', 'best', totalStars(lv), { cleared: clearedCount(lv) });
