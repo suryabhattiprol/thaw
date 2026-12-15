@@ -3,3 +3,4 @@ dist
 .auton/logs
 .DS_Store
 *.log
+media/*.mp4

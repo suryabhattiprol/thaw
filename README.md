@@ -6,6 +6,8 @@
 
 Built for [Meltdown Hacks](https://meltdown-hacks.devpost.com/).
 
+**Demo video (2 min):** https://github.com/suryabhattiprol/thaw/releases/download/demo-video/thaw-demo.mp4 · **Screenshots:** [`media/screenshots`](media/screenshots)
+
 ## How to play
 
 1. The board shows ice, melted water and rocks. The **dashed line** marks the water the hidden fires melted.
