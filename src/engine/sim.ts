@@ -9,6 +9,8 @@ export function meltTimes(board: Board, embers: readonly number[], maps?: Int32A
     const d = maps?.[e] ?? distanceMap(board, e);
     for (let i = 0; i < n; i++) if (d[i]! < out[i]!) out[i] = d[i]!;
   }
+  // rocks never melt, even when a twist lets heat pass through them
+  for (let i = 0; i < n; i++) if (board.hardness[i] === 0) out[i] = INF;
   return out;
 }
 

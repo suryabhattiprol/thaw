@@ -1,10 +1,23 @@
 /** Hardness value 0 means rock. 1 to 3 are ice hardness. */
 export type Hardness = 0 | 1 | 2 | 3;
 
+/** Daily twist rule changes to how heat travels. Absent means the normal rules. */
+export interface Rules {
+  /** heat also spreads to the 4 diagonal neighbours */
+  diagonal?: boolean;
+  /** wind direction: moving with the wind costs 1 hour less (never under 1), against it 1 hour more */
+  wind?: 'E' | 'W' | 'N' | 'S';
+  /** if set, rocks are not solid: heat crosses a rock in this many hours */
+  rockCost?: number;
+  /** thick ice (3 dots) blocks heat like rock */
+  thickBlocks?: boolean;
+}
+
 export interface Board {
   size: number;
   /** row-major, length size*size */
   hardness: Hardness[];
+  rules?: Rules;
 }
 
 /** A set of cells stored as two 32-bit words (supports up to 64 cells). */

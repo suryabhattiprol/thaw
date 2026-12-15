@@ -1496,3 +1496,334 @@ button.pill:active {
   font-size: 0.8rem;
   opacity: 0.7;
 }
+
+/* ---------- daily twist ---------- */
+.twist {
+  --tw: #5fe0cf;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 18px;
+  text-align: left;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--tw) 34%, rgba(10, 28, 56, 0.9)), rgba(10, 28, 56, 0.85));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tw) 70%, transparent), 0 5px 0 rgba(4, 14, 30, 0.55);
+  animation: twist-in 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.twist__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  font-size: 1.6rem;
+  background: color-mix(in srgb, var(--tw) 30%, transparent);
+  animation: twist-bob 2.4s ease-in-out infinite;
+}
+.twist__body {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.twist__body small {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--tw) 75%, #fff);
+}
+.twist__body b {
+  font: 700 1.1rem var(--font-display);
+}
+.twist__rule {
+  font-size: 0.86rem;
+  opacity: 0.92;
+}
+.twist__more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  font-weight: 700;
+}
+@keyframes twist-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+}
+@keyframes twist-bob {
+  50% {
+    transform: translateY(-3px) rotate(-6deg);
+  }
+}
+.twist-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.twist-sheet__theme {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  background: color-mix(in srgb, var(--tw) 30%, transparent);
+}
+.twist-sheet__icon {
+  font-size: 3.4rem;
+  animation: twist-bob 2.4s ease-in-out infinite;
+}
+.twist-sheet small {
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.twist-sheet h3 {
+  margin: 0;
+  font: 700 1.8rem var(--font-display);
+}
+.twist-sheet__rule {
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.twist-sheet__tip,
+.twist-sheet__note {
+  margin: 0;
+  font-size: 0.88rem;
+  opacity: 0.8;
+}
+.twist-sheet .btn {
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* board hints for each twist */
+.has-twist[data-wind] .tray::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image: repeating-linear-gradient(var(--wind-angle), transparent 0 46px, rgba(255, 255, 255, 0.35) 46px 48px, transparent 48px 96px);
+  background-size: 200% 200%;
+  animation: wind-drift 1.6s linear infinite;
+}
+.has-twist[data-wind='E'] {
+  --wind-angle: 90deg;
+  --wind-x: 96px;
+  --wind-y: 0px;
+}
+.has-twist[data-wind='W'] {
+  --wind-angle: 90deg;
+  --wind-x: -96px;
+  --wind-y: 0px;
+}
+.has-twist[data-wind='S'] {
+  --wind-angle: 180deg;
+  --wind-x: 0px;
+  --wind-y: 96px;
+}
+.has-twist[data-wind='N'] {
+  --wind-angle: 180deg;
+  --wind-x: 0px;
+  --wind-y: -96px;
+}
+@keyframes wind-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: var(--wind-x) var(--wind-y);
+  }
+}
+.cell.is-frozen-solid .ice__face {
+  box-shadow: inset 0 0 0 3px #2f6fd6, inset 0 0 14px rgba(47, 111, 214, 0.7);
+  filter: saturate(1.4) brightness(0.92);
+}
+.cell.is-frozen-solid::after {
+  content: '🧊';
+  position: absolute;
+  right: 2px;
+  top: 0;
+  font-size: 0.7rem;
+  pointer-events: none;
+}
+.cell.is-cracked::after {
+  content: '4h';
+  position: absolute;
+  inset: auto 0 2px;
+  text-align: center;
+  font: 700 0.62rem var(--font-display);
+  color: #ffd9a8;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+.twist-diagonal .tray::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.35;
+  background-image: repeating-linear-gradient(45deg, transparent 0 22px, rgba(255, 255, 255, 0.22) 22px 23px), repeating-linear-gradient(-45deg, transparent 0 22px, rgba(255, 255, 255, 0.22) 22px 23px);
+}
+
+/* ---------- home: the daily is the star ---------- */
+.card--hero {
+  margin-bottom: 18px;
+  box-shadow: inset 0 0 0 2px rgba(255, 190, 110, 0.55), 0 8px 0 rgba(4, 14, 30, 0.6), 0 30px 60px -24px rgba(255, 140, 60, 0.55);
+}
+.card--hero h3 {
+  font-size: 1.6rem;
+}
+.card--hero [data-act='play'] {
+  min-height: 60px;
+  font-size: 1.25rem;
+}
+.boost {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.72rem;
+  color: #3a1d00;
+  background: linear-gradient(180deg, #ffd666, #ff9a3c);
+  animation: twist-bob 2.4s ease-in-out infinite;
+}
+.daily-theme {
+  --tw: #5fe0cf;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+.daily-theme:empty {
+  display: none;
+}
+.daily-theme__week {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+.daily-theme__week b {
+  color: color-mix(in srgb, var(--tw) 75%, #fff);
+}
+.daily-theme__dots {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.daily-theme__dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+}
+.daily-theme__dots i.is-past {
+  background: color-mix(in srgb, var(--tw) 60%, transparent);
+}
+.daily-theme__dots i.is-today {
+  background: var(--tw);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tw) 35%, transparent);
+}
+.daily-theme__twist {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--tw) 18%, rgba(0, 0, 0, 0.2));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tw) 60%, transparent);
+}
+.daily-theme__icon {
+  font-size: 1.6rem;
+}
+.daily-theme__twist small {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.daily-theme__twist b {
+  display: block;
+  font: 700 1rem var(--font-display);
+}
+.daily-theme__twist p {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  opacity: 0.85;
+}
+.cards__more {
+  margin: 6px 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.reward__mult--daily {
+  background: linear-gradient(180deg, #ffd666, #ff9a3c);
+  color: #3a1d00;
+}
+
+/* ---------- sample leaderboard rows ---------- */
+.is-sample {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+.tag-sample {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.18);
+}
+.lb__divider,
+.podium__divider {
+  list-style: none;
+  margin: 10px 0 4px;
+  font-size: 0.72rem;
+  text-align: center;
+  opacity: 0.6;
+}
+
+/* slow devices: drop the expensive blurs and filters */
+.lowfx *,
+.lowfx *::before,
+.lowfx *::after {
+  backdrop-filter: none !important;
+}
+.lowfx .cell__ice {
+  filter: none !important;
+}
+.home__credits {
+  margin: 22px 0 8px;
+  text-align: center;
+  font-size: 0.74rem;
+  opacity: 0.6;
+}
+.home__credits a {
+  color: inherit;
+}

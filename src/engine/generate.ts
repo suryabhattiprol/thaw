@@ -1,7 +1,9 @@
 import { allDistanceMaps } from './dijkstra';
 import { PROFILES, type Profile, endlessProfile, levelProfile } from './difficulty';
 import { dayForNumber } from './date';
-import { type Board, type Hardness, type Mask, colOf, idx, maskCount, neighbours, rowOf } from './grid';
+import { type Board, type Hardness, type Mask, type Rules, colOf, idx, maskCount, neighbours, rowOf } from './grid';
+import { canIgnite } from './dijkstra';
+import { type Twist, twistFor } from './twists';
 import { hash32, mulberry32, type Rng } from './rng';
 import { maskFromTimes, meltTimes } from './sim';
 import { everyEmberNecessary, nearMissCount, soloMasks, solve } from './solve';
@@ -26,6 +28,8 @@ export interface Puzzle {
   label: string;
   retries: number;
   relaxed: boolean;
+  /** today's twist (daily puzzles from TWIST_START on) */
+  twist: Twist | null;
 }
 
 type Axis = 'v' | 'h';
@@ -115,7 +119,7 @@ function pickEmbers(rng: Rng, board: Board, k: number): number[] | null {
     let guard = 0;
     while (out.length < k && guard++ < 100) {
       const i = rng.int(0, n - 1);
-      if (board.hardness[i] === 0 || out.includes(i)) continue;
+      if (!canIgnite(board, i) || out.includes(i)) continue;
       const s = board.size;
       const ok = out.every((j) => Math.abs(rowOf(s, i) - rowOf(s, j)) + Math.abs(colOf(s, i) - colOf(s, j)) >= 3);
       if (ok) out.push(i);
@@ -131,6 +135,7 @@ interface Spec {
   seed: (retry: number) => number;
   profile: Profile;
   weekday: number;
+  twist?: Twist | null;
 }
 
 function tryBuild(spec: Spec, retry: number, relaxed: boolean): Puzzle | null {
@@ -140,7 +145,8 @@ function tryBuild(spec: Spec, retry: number, relaxed: boolean): Puzzle | null {
   const axis: Axis = rng.chance(0.6) ? 'v' : 'h';
   const hardness = makeHardness(rng, axis, size);
   placeRocks(rng, hardness, axis, rng.int(profile.rocks[0], profile.rocks[1]), size);
-  const board: Board = { size, hardness };
+  const rules: Rules | undefined = spec.twist?.rules;
+  const board: Board = rules ? { size, hardness, rules } : { size, hardness };
   if (!connected(board)) return null;
   const embers = pickEmbers(rng, board, profile.k);
   if (!embers) return null;
@@ -168,6 +174,7 @@ function tryBuild(spec: Spec, retry: number, relaxed: boolean): Puzzle | null {
     label: profile.label,
     retries: retry,
     relaxed,
+    twist: spec.twist ?? null,
   };
 }
 
@@ -186,7 +193,8 @@ function build(spec: Spec): Puzzle {
 /** Daily puzzle. Frozen by tests/golden.json: never change what this produces. */
 export function generatePuzzle(number: number): Puzzle {
   const { weekday } = dayForNumber(number);
-  return build({ mode: 'daily', number, weekday, profile: PROFILES[weekday]!, seed: (r) => hash32(number, r) });
+  const twist = twistFor(number);
+  return build({ mode: 'daily', number, weekday, profile: PROFILES[weekday]!, seed: (r) => hash32(number, r), twist });
 }
 
 export const LEVEL_COUNT = 200;

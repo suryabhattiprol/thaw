@@ -63,7 +63,7 @@ describe('share text', () => {
   it('formats a win without spoilers', () => {
     const s: GameState = { number: 16, placed: [3, 40], probes: [12, 33], attempts: [{ embers: [1, 2], off: 4 }, { embers: [3, 40], off: 0 }], status: 'won', startedAt: 0 };
     const t = shareText(s);
-    expect(t).toBe('THAW #16 🔥\n🧊💧  2 tests  🌡️ 2 clues\nScore 4\nsuryabhattiprol.github.io/thaw');
+    expect(t).toBe('THAW #16 🔥\nTwist: ⬆️ North Wind\n🧊💧  2 tests  🌡️ 2 clues\nScore 4\nsuryabhattiprol.github.io/thaw');
     expect(t).not.toMatch(/40|33|12/);
   });
   it('formats a loss', () => {

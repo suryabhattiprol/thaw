@@ -1,4 +1,5 @@
-import { MAX_ATTEMPTS, type GameState, score } from './game';
+import { twistFor } from '../engine/twists';
+import { type GameState, score } from './game';
 
 export const SHARE_URL = 'suryabhattiprol.github.io/thaw';
 
@@ -7,8 +8,9 @@ export function shareText(s: GameState): string {
   const glyphs = s.attempts.map((_a, i) => (won && i === s.attempts.length - 1 ? '💧' : '🧊')).join('');
   const melts = `${s.attempts.length} test${s.attempts.length === 1 ? '' : 's'}`;
   const probes = `${s.probes.length} clue${s.probes.length === 1 ? '' : 's'}`;
-  const scoreLine = won ? `Score ${score(s)}` : `Score ${score(s)} (frozen after ${MAX_ATTEMPTS})`;
-  return [`THAW #${s.number} ${won ? '🔥' : '🧊'}`, `${glyphs}  ${melts}  🌡️ ${probes}`, scoreLine, SHARE_URL].join('\n');
+  const scoreLine = won ? `Score ${score(s)}` : `Score ${score(s)} (frozen after ${s.attempts.length})`;
+  const tw = twistFor(s.number);
+  return [`THAW #${s.number} ${won ? '🔥' : '🧊'}`, ...(tw ? [`Twist: ${tw.icon} ${tw.name}`] : []), `${glyphs}  ${melts}  🌡️ ${probes}`, scoreLine, SHARE_URL].join('\n');
 }
 
 export async function share(text: string): Promise<'shared' | 'copied' | 'failed'> {

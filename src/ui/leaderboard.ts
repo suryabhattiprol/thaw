@@ -3,6 +3,7 @@ import { getMe } from '../game/account';
 import { EASE_OUT, anim } from '../fx/motion';
 import { sfx } from '../fx/sound';
 import { type BoardMode, type Row, api } from '../net/api';
+import { SAMPLE_FILL_UNTIL, sampleRows } from '../net/sample';
 import { openAccount } from './account-sheets';
 import { ICON } from './icons';
 import { type BoardTab, chipButton, nav, today } from './nav';
@@ -70,6 +71,19 @@ export class LeaderboardScreen {
 
   destroy(): void {}
 
+  /** Clearly labelled sample rows while the board is still quiet. */
+  private appendSamples(mode: BoardMode, key: string, real: number): void {
+    if (real >= SAMPLE_FILL_UNTIL) return;
+    this.list.appendChild(el(`<li class="lb__divider">Sample scores · not real players · they disappear once ${SAMPLE_FILL_UNTIL} people play</li>`));
+    sampleRows(mode, key, SAMPLE_FILL_UNTIL - real).forEach((r) => {
+      const li = el(`<li class="lb__row is-sample"><span class="medal">·</span><span class="lb__name"></span><span class="lb__score"><b class="mono">${mode === 'levels' ? `${r.score}★` : r.score}</b><small></small></span></li>`);
+      li.querySelector('.lb__name')!.textContent = r.username;
+      li.querySelector('.lb__name')!.append(el(`<em class="tag-sample">Sample</em>`));
+      li.querySelector('small')!.textContent = r.sub;
+      this.list.appendChild(li);
+    });
+  }
+
   private async select(tab: BoardTab): Promise<void> {
     this.tab = tab;
     this.tabBtns.forEach((b, id) => {
@@ -86,10 +100,7 @@ export class LeaderboardScreen {
       if (my !== this.seq) return;
       const me = getMe();
       this.list.replaceChildren();
-      if (!rows.length) {
-        this.list.appendChild(el(`<li class="lb__empty">No scores yet. Be the first on the board.</li>`));
-        return;
-      }
+      if (!rows.length) this.list.appendChild(el(`<li class="lb__empty">No real scores yet. Be the first on the board.</li>`));
       rows.forEach((r, i) => {
         const li = el(`<li class="lb__row"><span class="medal medal--${Number(r.rank) || 0}">${Number(r.rank) || 0}</span><span class="lb__name"></span><span class="lb__score"><b class="mono">${scoreLabel(mode, r)}</b><small>${scoreSub(mode, r)}</small></span></li>`);
         li.querySelector('.lb__name')!.textContent = r.username;
@@ -105,6 +116,7 @@ export class LeaderboardScreen {
           fill: 'backwards',
         });
       });
+      this.appendSamples(mode, key, rows.length);
     } catch {
       if (my !== this.seq) return;
       const retry = el(`<li class="lb__empty">Couldn't reach the leaderboard. <button class="linkbtn">Try again</button></li>`);

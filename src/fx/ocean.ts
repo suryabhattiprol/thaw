@@ -1,3 +1,4 @@
+import { isLowFx, onQuality } from './quality';
 /**
  * Full-screen night ocean: a WebGL fragment shader with domain-warped waves, moving
  * caustic light and moonlit glints. Rendered at reduced resolution and capped at ~40fps,
@@ -99,10 +100,10 @@ export function mountOcean(): void {
   const uRes = gl.getUniformLocation(prog, 'uRes');
   const uTime = gl.getUniformLocation(prog, 'uTime');
 
-  const SCALE = 0.45;
+  const scale = () => (isLowFx() ? 0.25 : 0.45);
   const resize = () => {
-    const w = Math.max(1, Math.round(innerWidth * SCALE));
-    const h = Math.max(1, Math.round(innerHeight * SCALE));
+    const w = Math.max(1, Math.round(innerWidth * scale()));
+    const h = Math.max(1, Math.round(innerHeight * scale()));
     if (c.width !== w || c.height !== h) {
       c.width = w;
       c.height = h;
@@ -111,6 +112,7 @@ export function mountOcean(): void {
     gl.uniform2f(uRes, w, h);
   };
   resize();
+  onQuality(() => resize());
   addEventListener('resize', () => {
     resize();
     if (reducedMotion()) draw(performance.now());
@@ -123,7 +125,7 @@ export function mountOcean(): void {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   const loop = (now: number) => {
-    if (!document.hidden && !reducedMotion() && now - last > 33) {
+    if (!document.hidden && !reducedMotion() && now - last > (isLowFx() ? 66 : 33)) {
       last = now;
       draw(now);
     }

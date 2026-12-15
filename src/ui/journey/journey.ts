@@ -10,6 +10,7 @@ import { LEVEL_COUNT, getLevel } from '../../engine/generate';
 import { LEVELS_PER_TOWN, TOWNS, firstLevelOf, stepInTown, townIndex } from '../../engine/towns';
 import { clearedCount, loadLevels, totalStars, unlockedUpTo } from '../../game/progress';
 import { sfx } from '../../fx/sound';
+import { isLowFx, onQuality } from '../../fx/quality';
 import { loadGameKey } from '../../game/storage';
 import { ICON } from '../icons';
 import { starsHtml } from '../sheets';
@@ -261,6 +262,7 @@ export class JourneyScreen {
   private popAt = -10;
   private veilFade = new Map<number, number>();
   private side!: HTMLElement;
+  private offQuality: () => void = () => {};
   private banner: HTMLElement;
   private pips: HTMLElement[] = [];
   private ro: ResizeObserver;
@@ -351,6 +353,7 @@ export class JourneyScreen {
 
     this.bindInput();
     this.ro = new ResizeObserver(() => this.resize());
+    this.offQuality = onQuality(() => this.resize());
     this.ro.observe(this.root);
     addEventListener('keydown', this.onKey);
 
@@ -373,11 +376,12 @@ export class JourneyScreen {
   destroy(): void {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
+    this.offQuality();
     removeEventListener('keydown', this.onKey);
   }
 
   emit(p: ParticleInit): void {
-    if (this.particles.length >= MAX_PARTICLES) return;
+    if (this.particles.length >= (isLowFx() ? 220 : MAX_PARTICLES)) return;
     this.particles.push({ ...p, life: 0 });
   }
 
@@ -413,7 +417,7 @@ export class JourneyScreen {
     else if (s < 0.62) s = Math.min(0.62, vh / WH);
     this.s = s;
     this.offY = Math.max(0, vh - WH * s);
-    this.dpr = Math.min(window.devicePixelRatio || 1, this.vw > 1400 ? 1.25 : 1.6);
+    this.dpr = isLowFx() ? 0.85 : Math.min(window.devicePixelRatio || 1, this.vw > 1400 ? 1.25 : 1.6);
     this.canvas.width = Math.round(this.vw * this.dpr);
     this.canvas.height = Math.round(this.vh * this.dpr);
     this.camX = this.clampCam(this.camX);
@@ -949,7 +953,7 @@ export class JourneyScreen {
     // falling snow (screen space)
     const [sa, sb, su] = blendAt(cx);
     const amount = SCENES[sa]!.snow * (1 - su) + SCENES[sb]!.snow * su;
-    const n = Math.round(this.flakes.length * amount);
+    const n = Math.round(this.flakes.length * amount * (isLowFx() ? 0.35 : 1));
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = 'rgba(255,255,255,.85)';
     g.beginPath();

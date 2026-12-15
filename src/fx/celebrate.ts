@@ -1,3 +1,4 @@
+import { isLowFx } from './quality';
 /** Full-screen celebration effects: headline bursts, confetti, flashes. */
 import { EASE_IN, reducedMotion } from './motion';
 
@@ -103,6 +104,7 @@ const COLORS = ['#ffb627', '#ff5e2b', '#3fd7ff', '#7cffb2', '#ffffff', '#ff7ab6'
 /** Bright confetti cannon from a screen point (defaults to centre). */
 export function confetti(count = 140, origin?: { x: number; y: number }): void {
   if (reducedMotion()) return;
+  if (isLowFx()) count = Math.round(count * 0.4);
   const c = document.createElement('canvas');
   c.className = 'confetti';
   host().appendChild(c);

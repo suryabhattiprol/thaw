@@ -13,6 +13,9 @@ import { EASE_OUT, anim } from '../fx/motion';
 import { api } from '../net/api';
 import { openAccount } from './account-sheets';
 import { ICON } from './icons';
+import { SAMPLE_FILL_UNTIL, sampleRows } from '../net/sample';
+import { themeFor, twistFor } from '../engine/twists';
+import { DAILY_BOOST } from '../game/rewards';
 import { nav, today } from './nav';
 import { fmtCountdown, openArchive, openStats } from './sheets';
 
@@ -95,8 +98,9 @@ export class HomeScreen {
     const daily = el(`<article class="card card--daily">
       <div class="card__art"></div>
       <div class="card__body">
-        <div class="card__kicker">${ICON.flame}<span>Daily challenge · #${t}</span></div>
+        <div class="card__kicker">${ICON.flame}<span>Today's daily · #${t}</span><em class="boost">x${DAILY_BOOST} points</em></div>
         <h3>${WEEKDAYS[weekday]}, ${p.label}</h3>
+        <div class="daily-theme"></div>
         <p class="card__text"></p>
         <div class="card__actions">
           <button class="btn btn-primary" data-act="play"></button>
@@ -105,6 +109,18 @@ export class HomeScreen {
       </div>
     </article>`);
     daily.querySelector('.card__art')!.appendChild(miniBoard(p));
+    const th = themeFor(t);
+    const tw = twistFor(t);
+    if (th && tw) {
+      const box = daily.querySelector<HTMLElement>('.daily-theme')!;
+      box.style.setProperty('--tw', th.color);
+      const dayOfWeek = (t - 14) % 7;
+      box.innerHTML = `<div class="daily-theme__week"><span>${th.icon}</span><b></b><span class="daily-theme__dots">${Array.from({ length: 7 }, (_, i) => `<i class="${i < dayOfWeek ? 'is-past' : i === dayOfWeek ? 'is-today' : ''}"></i>`).join('')}</span></div>
+        <div class="daily-theme__twist"><span class="daily-theme__icon">${tw.icon}</span><div><small>Today's twist</small><b></b><p></p></div></div>`;
+      box.querySelector('.daily-theme__week b')!.textContent = th.name;
+      box.querySelector('.daily-theme__twist b')!.textContent = tw.name;
+      box.querySelector('.daily-theme__twist p')!.textContent = tw.rule;
+    }
     const txt = daily.querySelector<HTMLElement>('.card__text')!;
     const play = daily.querySelector<HTMLButtonElement>('[data-act="play"]')!;
     if (status === 'won' || status === 'lost') {
@@ -160,19 +176,30 @@ export class HomeScreen {
       .leaderboard('daily', String(t), 3)
       .then((rows) => {
         pod.replaceChildren();
-        if (!rows.length) pod.appendChild(el(`<li class="podium__empty">No scores yet today. Be the first.</li>`));
         rows.forEach((r) => {
           const li = el(`<li><span class="medal medal--${Number(r.rank) || 0}">${Number(r.rank) || 0}</span><span class="podium__name"></span><b class="mono">${Number(r.score) || 0}</b></li>`);
           li.querySelector('.podium__name')!.textContent = r.username;
           if (me && r.username === me.username) li.classList.add('is-me');
           pod.appendChild(li);
         });
+        if (rows.length < 3) {
+          pod.appendChild(el(`<li class="podium__divider">Sample scores, not real players</li>`));
+          sampleRows('daily', String(t), Math.min(3, SAMPLE_FILL_UNTIL) - rows.length).forEach((r) => {
+            const li = el(`<li class="is-sample"><span class="medal">·</span><span class="podium__name"></span><b class="mono">${r.score}</b></li>`);
+            li.querySelector('.podium__name')!.textContent = r.username;
+            li.querySelector('.podium__name')!.append(el(`<em class="tag-sample">Sample</em>`));
+            pod.appendChild(li);
+          });
+        }
       })
       .catch(() => pod.replaceChildren(el(`<li class="podium__empty">Leaderboard is offline right now.</li>`)));
 
-    const grid = el(`<section class="cards"></section>`);
-    grid.append(daily, levels, endless, board);
-    this.root.replaceChildren(hero, grid);
+    daily.classList.add('card--hero');
+    const more = el(`<h3 class="cards__more">More ways to play</h3>`);
+    const grid = el(`<section class="cards cards--more"></section>`);
+    grid.append(levels, endless, board);
+    const credits = el(`<footer class="home__credits">Made by Surya with AI assistance (Claude) · Font: Fredoka (SIL OFL) · <a href="https://github.com/suryabhattiprol/thaw#credits" target="_blank" rel="noopener">Credits and source</a></footer>`);
+    this.root.replaceChildren(hero, daily, more, grid, credits);
     [hero, daily, levels, endless, board].forEach((c, i) =>
       anim(c, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], {
         duration: 460,

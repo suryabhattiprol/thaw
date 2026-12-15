@@ -289,7 +289,7 @@ export function openLevelResult(
   </div>`);
   body.querySelector('.result__sub')!.textContent = won
     ? `Score ${score(s)} (${s.probes.length} clue${s.probes.length === 1 ? '' : 's'}, ${s.attempts.length} test${s.attempts.length === 1 ? '' : 's'}). ${stars < 3 ? 'Solve it on the first test with at most one clue for 3 stars.' : 'Perfect thaw.'}`
-    : 'You used all 4 tests. The hidden fires are shown on the board. Try again.';
+    : `You used all ${s.attempts.length} tests. The hidden fires are shown on the board. Try again.`;
   const nl = body.querySelector('.next-label');
   if (nl) nl.textContent = act.nextLabel ?? 'Next level';
   if (act.town) {
@@ -367,6 +367,7 @@ export function rewardPanel(r: Reward): HTMLElement {
   const p = el(`<div class="reward">
     <div class="reward__top">
       <div class="reward__total"><b class="reward__num">0</b><small>points</small></div>
+      ${r.dailyBoost > 1 ? `<div class="reward__mult reward__mult--daily"><span>x${r.dailyBoost}</span><small>daily</small></div>` : ''}
       ${r.combo >= 2 ? `<div class="reward__mult">${ICON.flame}<span>x${mult}</span><small>${r.combo} streak</small></div>` : ''}
     </div>
     <div class="reward__chips"></div>

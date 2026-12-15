@@ -20,6 +20,8 @@ export interface Reward {
   bonuses: Bonus[];
   combo: number;
   multiplier: number;
+  /** the daily challenge pays triple */
+  dailyBoost: number;
   total: number;
   xpBefore: number;
   xpAfter: number;
@@ -34,6 +36,8 @@ interface Progress {
 }
 
 export const CELL_POINTS = 10;
+/** Daily puzzles are worth three times a level or endless board. */
+export const DAILY_BOOST = 3;
 const load = (): Progress => ({ xp: 0, combo: 0, bestCombo: 0, ...getJSON<Partial<Progress>>('rewards', {}) });
 const save = (p: Progress) => setJSON('rewards', p);
 
@@ -65,6 +69,8 @@ export function scoreSolve(s: GameState, p: Puzzle, now = Date.now()) {
   if (s.probes.length === 0) bonuses.push({ label: 'No clues', points: 100, tone: 'ice' });
   if (now - s.startedAt < 45_000) bonuses.push({ label: 'Quick thaw', points: 75, tone: 'fire' });
   if (melts === 4) bonuses.push({ label: 'Clutch save', points: 120, tone: 'green' });
+  if (p.mode === 'daily') bonuses.push({ label: 'Daily challenge', points: 300, tone: 'gold' });
+  if (p.twist) bonuses.push({ label: `Twist: ${p.twist.name}`, points: 150, tone: 'ice' });
   const headline =
     melts === 1 && s.probes.length === 0 ? 'FLAWLESS!' : melts === 1 ? 'PERFECT!' : melts === 4 ? 'CLUTCH!' : melts === 2 ? 'GREAT!' : 'THAWED!';
   const tone: Tone = melts === 1 ? 'gold' : melts === 4 ? 'green' : 'fire';
@@ -78,11 +84,12 @@ export function applyWin(s: GameState, p: Puzzle, now = Date.now()): Reward {
   const combo = prog.combo + 1;
   const multiplier = multiplierFor(combo);
   const raw = sc.base + sc.cellPoints + sc.bonuses.reduce((a, b) => a + b.points, 0);
-  const total = Math.round(raw * multiplier);
+  const dailyBoost = p.mode === 'daily' ? DAILY_BOOST : 1;
+  const total = Math.round(raw * multiplier * dailyBoost);
   const xpBefore = prog.xp;
   const xpAfter = xpBefore + total;
   save({ xp: xpAfter, combo, bestCombo: Math.max(prog.bestCombo, combo) });
-  return { ...sc, combo, multiplier, total, xpBefore, xpAfter, levelBefore: levelFor(xpBefore), levelAfter: levelFor(xpAfter) };
+  return { ...sc, combo, multiplier, dailyBoost, total, xpBefore, xpAfter, levelBefore: levelFor(xpBefore), levelAfter: levelFor(xpAfter) };
 }
 
 /** Record a loss: the combo breaks. Returns the combo that was lost. */

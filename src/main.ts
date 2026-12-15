@@ -6,6 +6,7 @@ import './styles/ui.css';
 import './styles/pages.css';
 import { installSpringVars, setReducedOverride } from './fx/motion';
 import { mountOcean } from './fx/ocean';
+import { installQualityProbe } from './fx/quality';
 import { installTextures } from './fx/textures';
 import { installAudioUnlock, isMuted, setMuted, sfx } from './fx/sound';
 import { getMe, onMe } from './game/account';
@@ -145,6 +146,7 @@ app.querySelector('[data-act="help"]')!.addEventListener('click', () =>
   ),
 );
 
+installQualityProbe();
 mountOcean();
 window.addEventListener('hashchange', route);
 void installTextures().finally(route);

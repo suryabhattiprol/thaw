@@ -4,7 +4,7 @@ import { meltMask, meltTimes } from '../engine/sim';
 import { anim, wait } from '../fx/motion';
 import {
   type GameState,
-  MAX_ATTEMPTS,
+  maxTests,
   diffMarks,
   isRejection,
   melt,
@@ -20,6 +20,8 @@ import { hourColor } from './hours';
 import { ICON, PIP_DEFS, PIP_SVG } from './icons';
 import { DIFF_COLOR, fmtCountdown } from './sheets';
 import { toast } from './toast';
+import { openSheet } from './sheet';
+import { themeFor } from '../engine/twists';
 
 /** Everything that differs between daily, level, endless and tutorial play. */
 export interface ModeAdapter {
@@ -129,7 +131,7 @@ export class GameScreen {
     }
     const pipWrap = this.hud.querySelector('.pips')!;
     pipWrap.insertAdjacentHTML('beforeend', PIP_DEFS);
-    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+    for (let i = 0; i < maxTests(this.p); i++) {
       const pip = html(`<span class="pip">${PIP_SVG}</span>`);
       this.pips.push(pip);
       pipWrap.appendChild(pip);
@@ -156,7 +158,8 @@ export class GameScreen {
       <span><i class="lg lg--rock"></i>blocks heat</span>
       <span><i class="lg lg--fire"></i>your fire</span>
     </div>`);
-    root.append(meta, this.mission, this.hud, this.board.stage, legend, controls, this.live);
+    const twistCard = this.buildTwist();
+    root.append(meta, ...(twistCard ? [twistCard] : []), this.mission, this.hud, this.board.stage, legend, controls, this.live);
     return root;
   }
 
@@ -206,7 +209,7 @@ export class GameScreen {
     const k = this.p.k;
     const need = k - this.s.placed.length;
     const fires = (n: number) => `${n} fire${n === 1 ? '' : 's'}`;
-    const left = 4 - this.s.attempts.length;
+    const left = maxTests(this.p) - this.s.attempts.length;
     let text: string;
     let tone = 'info';
     if (v === 'sim') text = `Burning your ${fires(k)} for ${this.p.hours} hours...`;
@@ -215,7 +218,7 @@ export class GameScreen {
       text = `<b>${this.lastOff} block${this.lastOff === 1 ? '' : 's'} wrong.</b> Red ring: should have melted. Blue ring: should have stayed frozen. Move your fires and test again (${left} test${left === 1 ? '' : 's'} left).`;
     } else if (v === 'done') {
       tone = this.s.status === 'won' ? 'good' : 'warn';
-      text = this.s.status === 'won' ? '<b>Solved!</b> Your fires melt exactly the dashed area.' : '<b>You failed this one.</b> You used all 4 tests. The real fires are now shown on the board.';
+      text = this.s.status === 'won' ? '<b>Solved!</b> Your fires melt exactly the dashed area.' : '<b>You failed this one.</b> You used all ${maxTests(this.p)} tests. The real fires are now shown on the board.';
     } else if (this.probeMode) {
       tone = 'clue';
       text = '<b>Clue:</b> tap any melted water spot to see the hour it melted. <b>0h</b> means a fire started right there. Costs 1 point.';
@@ -244,7 +247,7 @@ export class GameScreen {
     main.classList.remove('btn-cool');
     this.btnProbe.classList.toggle('is-active', this.probeMode);
     this.btnProbe.setAttribute('aria-pressed', String(this.probeMode));
-    this.btnProbe.disabled = v !== 'placing' && v !== 'review';
+    this.btnProbe.disabled = (v !== 'placing' && v !== 'review') || !!this.p.twist?.noClues;
     this.btnClear.disabled = v !== 'placing' || this.s.placed.length === 0;
     if (v === 'placing') {
       main.disabled = need > 0;
@@ -278,6 +281,61 @@ export class GameScreen {
     this.mode.save(this.s);
   }
 
+  /** Today's twist: a card above the board, board hints, and a one-time explainer. */
+  private buildTwist(): HTMLElement | null {
+    const tw = this.p.twist;
+    if (!tw) return null;
+    const th = themeFor(this.p.number);
+    const card = html(`<button class="twist" aria-label="Today's twist: ${tw.name}. ${tw.rule}">
+      <span class="twist__icon">${tw.icon}</span>
+      <span class="twist__body"><small>Today's twist${th ? ` · ${th.icon} ${th.name}` : ''}</small><b></b><span class="twist__rule"></span></span>
+      <span class="twist__more">?</span>
+    </button>`);
+    if (th) card.style.setProperty('--tw', th.color);
+    card.querySelector('b')!.textContent = tw.name;
+    card.querySelector('.twist__rule')!.textContent = tw.rule;
+    card.addEventListener('click', () => this.explainTwist());
+    const st = this.board.stage;
+    st.classList.add('has-twist', `twist-${tw.id}`);
+    if (tw.rules?.wind) st.dataset.wind = tw.rules.wind;
+    this.board.cells.forEach((c, i) => {
+      const h = this.p.board.hardness[i];
+      if (tw.rules?.thickBlocks && h === 3) c.root.classList.add('is-frozen-solid');
+      if (tw.rules?.rockCost && h === 0) c.root.classList.add('is-cracked');
+    });
+    if (tw.noClues) {
+      const lbl = this.btnProbe?.querySelector('span');
+      if (lbl) lbl.textContent = 'No clues today';
+    }
+    const key = `thaw:v1:twist-seen:${this.p.number}`;
+    if (this.p.mode === 'daily' && !localStorage.getItem(key) && this.s.status === 'playing') {
+      localStorage.setItem(key, '1');
+      setTimeout(() => this.explainTwist(), 450);
+    }
+    return card;
+  }
+
+  private explainTwist(): void {
+    const tw = this.p.twist;
+    if (!tw) return;
+    const th = themeFor(this.p.number);
+    const body = html(`<div class="twist-sheet">
+      ${th ? `<div class="twist-sheet__theme" style="--tw:${th.color}">${th.icon} ${th.name}</div>` : ''}
+      <div class="twist-sheet__icon">${tw.icon}</div>
+      <small>Today's twist</small>
+      <h3></h3>
+      <p class="twist-sheet__rule"></p>
+      <p class="twist-sheet__tip"></p>
+      <p class="twist-sheet__note">Every other rule stays the same. A new twist arrives tomorrow.</p>
+      <button class="btn btn-primary" data-act="ok">Got it</button>
+    </div>`);
+    body.querySelector('h3')!.textContent = tw.name;
+    body.querySelector('.twist-sheet__rule')!.textContent = tw.rule;
+    body.querySelector('.twist-sheet__tip')!.textContent = tw.tip;
+    const sh = openSheet('', body, { label: "Today's twist" });
+    body.querySelector('[data-act="ok"]')!.addEventListener('click', () => void sh.close());
+  }
+
   private say(msg: string): void {
     this.live.textContent = msg;
   }
@@ -296,6 +354,7 @@ export class GameScreen {
       this.board.nudge(i);
       sfx.invalid();
       if (r === 'rock') toast('Rocks block heat. Fires can\'t go on rock.');
+      else if (r === 'frozen') toast('🧊 Flash Freeze: thick ice is frozen solid today, so a fire can\'t start there.');
       else if (r === 'full') toast(`All ${this.p.k} fires placed. Tap one to pick it up.`);
       return;
     }
@@ -314,7 +373,7 @@ export class GameScreen {
     if (isRejection(r)) {
       this.board.nudge(i);
       sfx.invalid();
-      toast(r === 'rock' ? 'Rocks never melt.' : 'Clues only work on melted water.');
+      toast(r === 'noClues' ? '🙈 No Clues twist: clues are switched off today.' : r === 'rock' ? 'Rocks never melt.' : 'Clues only work on melted water.');
       return;
     }
     const fresh = r.probes.length !== this.s.probes.length;
@@ -410,7 +469,7 @@ export class GameScreen {
     sfx.miss();
     this.board.setMarks(r.marks, true);
     this.board.shake();
-    const left = MAX_ATTEMPTS - this.s.attempts.length;
+    const left = maxTests(this.p) - this.s.attempts.length;
     const off = r.marks.size;
     this.lastOff = off;
     this.syncMission();
