@@ -15,7 +15,7 @@ const el = (html: string): HTMLElement => {
 
 const TABS: { id: BoardTab; label: string; blurb: () => string }[] = [
   { id: 'daily', label: 'Daily', blurb: () => `Today's sculpture (#${today()}, ${formatDay(today())}). Lowest score wins.` },
-  { id: 'levels', label: 'Levels', blurb: () => 'Most stars across the 50 levels.' },
+  { id: 'levels', label: 'Levels', blurb: () => 'Most stars across the 200 levels.' },
   { id: 'endless', label: 'Endless', blurb: () => 'Longest endless run. Lower run score breaks ties.' },
 ];
 

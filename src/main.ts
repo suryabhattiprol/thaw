@@ -17,7 +17,7 @@ import { HomeScreen } from './ui/home';
 import { ICON } from './ui/icons';
 import { IntroScreen } from './ui/intro';
 import { LeaderboardScreen } from './ui/leaderboard';
-import { LevelsScreen } from './ui/levels';
+import { JourneyScreen } from './ui/journey/journey';
 import { dailyMode, endlessMode, levelMode } from './ui/modes';
 import { type BoardTab, nav, today } from './ui/nav';
 import { closeSheet } from './ui/sheet';
@@ -91,12 +91,12 @@ function route(): void {
     history.replaceState(null, '', '#/daily');
     return mount(new GameScreen(dailyMode(t)));
   }
-  if (hash === '#/levels') return mount(new LevelsScreen());
+  if (hash === '#/levels') return mount(new JourneyScreen());
   if ((m = /^#\/level\/(\d+)$/.exec(hash))) {
     const L = Number(m[1]);
     if (L >= 1 && L <= LEVEL_COUNT && L <= unlockedUpTo(loadLevels())) return mount(new GameScreen(levelMode(L)));
     history.replaceState(null, '', '#/levels');
-    return mount(new LevelsScreen());
+    return mount(new JourneyScreen());
   }
   if (hash === '#/endless') return mount(new GameScreen(endlessMode(loadRun() ?? newRun())));
   if ((m = /^#\/leaderboard(?:\/(daily|levels|endless))?$/.exec(hash))) return mount(new LeaderboardScreen((m[1] as BoardTab) ?? 'daily'));
